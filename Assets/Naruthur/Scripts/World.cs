@@ -65,10 +65,6 @@ namespace Naruthur
         static readonly Vector2 VALLEY = new Vector2(600, 1080);
         const float LakeR = 120f;
 
-        static readonly Color Rock = new Color(0.5f, 0.47f, 0.43f);
-        static readonly Color Wood = new Color(0.45f, 0.3f, 0.18f);
-        static readonly Color DarkWood = new Color(0.25f, 0.16f, 0.1f);
-        static readonly Color Window = new Color(0.15f, 0.2f, 0.3f);
 
         static float R(float a, float b) => a + (float)rng.NextDouble() * (b - a);
         static T Pick<T>(T[] arr) => arr[rng.Next(arr.Length)];
@@ -252,11 +248,11 @@ namespace Naruthur
 
             td.terrainLayers = new[]
             {
-                Layer(new Color(0.36f, 0.55f, 0.22f), 0.06f, 1, 8f),
-                Layer(new Color(0.22f, 0.4f, 0.16f), 0.06f, 2, 8f),
-                Layer(new Color(0.55f, 0.43f, 0.3f), 0.07f, 3, 6f),
-                Layer(new Color(0.86f, 0.76f, 0.52f), 0.05f, 4, 8f),
-                Layer(new Color(0.46f, 0.44f, 0.41f), 0.08f, 5, 10f),
+                Layer("grass", 7f),
+                Layer("forest", 6f),
+                Layer("dirt", 5f),
+                Layer("sand", 8f),
+                Layer("rock", 12f),
             };
 
             const int ar = 512;
@@ -300,6 +296,35 @@ namespace Naruthur
             }
             td.SetAlphamaps(0, 0, al);
 
+            // Grass tufts painted wherever the ground is grassy.
+            const int dr = 1024;
+            td.SetDetailScatterMode(DetailScatterMode.InstanceCountMode);
+            td.SetDetailResolution(dr, 32);
+            td.detailPrototypes = new[]
+            {
+                new DetailPrototype
+                {
+                    prototypeTexture = Tex.GrassBlades(),
+                    renderMode = DetailRenderMode.GrassBillboard,
+                    usePrototypeMesh = false,
+                    healthyColor = new Color(0.55f, 0.85f, 0.4f),
+                    dryColor = new Color(0.75f, 0.75f, 0.4f),
+                    minWidth = 0.7f, maxWidth = 1.2f,
+                    minHeight = 0.5f, maxHeight = 1.0f,
+                    noiseSpread = 0.4f,
+                },
+            };
+            var dens = new int[dr, dr];
+            for (int i = 0; i < dr; i++)
+                for (int j = 0; j < dr; j++)
+                {
+                    int ai = i * (ar - 1) / (dr - 1), aj = j * (ar - 1) / (dr - 1);
+                    float g = al[ai, aj, 0] + al[ai, aj, 1] * 0.5f;
+                    float n = Mathf.PerlinNoise(j * 0.05f, i * 0.05f);
+                    dens[i, j] = Mathf.RoundToInt(Mathf.Clamp01(g * 1.3f - 0.3f) * n * 6f);
+                }
+            td.SetDetailLayer(0, 0, 0, dens);
+
             var go = Terrain.CreateTerrainGameObject(td);
             go.name = "Terrain";
             go.transform.SetParent(root);
@@ -312,30 +337,13 @@ namespace Naruthur
             t.heightmapPixelError = 5f;
             t.basemapDistance = 600f;
             t.drawInstanced = true;
+            t.detailObjectDistance = 90f;
+            t.detailObjectDensity = 1f;
             w.terrain = t;
         }
 
-        static TerrainLayer Layer(Color c, float var, int seed, float tile)
-        {
-            const int n = 128;
-            var tex = new Texture2D(n, n, TextureFormat.RGBA32, true);
-            var px = new Color[n * n];
-            var r = new System.Random(seed * 101);
-            for (int y = 0; y < n; y++)
-                for (int x = 0; x < n; x++)
-                {
-                    // Periodic blotches so the texture tiles seamlessly, plus per-pixel grain.
-                    float u = x / (float)n * Mathf.PI * 2f, v = y / (float)n * Mathf.PI * 2f;
-                    float blot = Mathf.Sin(u * 3f + seed) * Mathf.Sin(v * 2f + seed * 2f) * 0.5f + Mathf.Sin(u * 7f + v * 5f + seed) * 0.3f;
-                    float k = blot * var + ((float)r.NextDouble() - 0.5f) * var * 1.2f;
-                    px[y * n + x] = new Color(c.r + k, c.g + k, c.b + k * 0.8f, 1f);
-                }
-            tex.SetPixels(px);
-            tex.wrapMode = TextureWrapMode.Repeat;
-            tex.filterMode = FilterMode.Bilinear;
-            tex.Apply(true);
-            return new TerrainLayer { diffuseTexture = tex, tileSize = new Vector2(tile, tile) };
-        }
+        static TerrainLayer Layer(string kind, float tile)
+            => new TerrainLayer { diffuseTexture = Tex.Terrain(kind), tileSize = new Vector2(tile, tile) };
 
         static void BuildWater(Transform root)
         {
@@ -347,6 +355,13 @@ namespace Naruthur
 
         // ------------------------------------------------------------------ building helpers
 
+        static readonly Color WoodTint = new Color(0.68f, 0.5f, 0.34f);
+        static readonly Color DarkWoodTint = new Color(0.42f, 0.29f, 0.19f);
+        static readonly Color StoneTint = new Color(0.74f, 0.72f, 0.68f);
+        static readonly Color RockTint = new Color(0.72f, 0.67f, 0.6f);
+        static readonly Color GlassTint = new Color(0.18f, 0.26f, 0.36f);
+        static readonly Color MetalTint = new Color(0.62f, 0.66f, 0.7f);
+
         static Transform Group(string name, Transform parent)
         {
             var t = new GameObject(name).transform;
@@ -354,51 +369,78 @@ namespace Naruthur
             return t;
         }
 
-        /// <summary>Roof prism with ridge running along the given yaw.</summary>
-        static void Roof(Transform p, Vector3 pos, float across, float along, float height, Color c, float yaw = 0f, bool col = true)
-            => Shapes.MeshObj(Shapes.Prism, p, pos, new Vector3(across, height, along), c, col, Quaternion.Euler(0, yaw, 0));
+        static void Window(Transform t, Vector3 pos, Quaternion rot, float w = 1.1f, float h = 1.1f)
+        {
+            Shapes.SBox(t, pos, new Vector3(w + 0.24f, h + 0.24f, 0.12f), Surf.Wood, DarkWoodTint, false, rot, 1f);
+            Shapes.Solid(MeshGen.Box(new Vector3(w, h, 0.16f)), t, pos, Mats.Get(GlassTint, 0.9f), false, rot);
+            Shapes.SBox(t, pos, new Vector3(0.07f, h, 0.2f), Surf.Wood, DarkWoodTint, false, rot, 1f);
+            Shapes.SBox(t, pos, new Vector3(w, 0.07f, 0.2f), Surf.Wood, DarkWoodTint, false, rot, 1f);
+        }
 
-        static void House(Transform root, Vector3 basePos, float yaw, float w, float d, float h, Color wall, Color roof, int roofType)
+        static void House(Transform root, Vector3 basePos, float yaw, float w, float d, float h, Color wall, Color roof, int roofType, Surf wallSurf = Surf.Plaster)
         {
             var t = Group("House", root);
             t.position = basePos;
             t.rotation = Quaternion.Euler(0, yaw, 0);
 
-            Shapes.Box(t, new Vector3(0, (h - 1.5f) / 2f, 0), new Vector3(w, h + 1.5f, d), wall);
-            Shapes.Box(t, new Vector3(0, 1.1f, d / 2f + 0.03f), new Vector3(1.3f, 2.2f, 0.1f), DarkWood, false);
-            Shapes.Box(t, new Vector3(0, 2.4f, d / 2f + 0.5f), new Vector3(2.2f, 0.12f, 1f), roof, false);
+            Shapes.SBox(t, new Vector3(0, -0.4f, 0), new Vector3(w + 0.3f, 1.6f, d + 0.3f), Surf.Stone, StoneTint, true, null, 2.5f);
+            Shapes.SBox(t, new Vector3(0, 0.4f + (h - 0.4f) / 2f, 0), new Vector3(w, h - 0.4f, d), wallSurf, wall, true, null, wallSurf == Surf.Wood ? 2f : 3f);
 
+            // Timber frame
+            foreach (float sx in new[] { -1f, 1f })
+                foreach (float sz in new[] { -1f, 1f })
+                    Shapes.SBox(t, new Vector3(sx * w / 2f, h / 2f, sz * d / 2f), new Vector3(0.34f, h, 0.34f), Surf.Wood, DarkWoodTint, false, null, 1f);
             int floors = Mathf.Max(1, Mathf.FloorToInt((h - 1f) / 3.2f));
+            for (int f = 1; f < floors; f++)
+                Shapes.SBox(t, new Vector3(0, f * 3.2f + 0.3f, 0), new Vector3(w + 0.12f, 0.24f, d + 0.12f), Surf.Wood, DarkWoodTint, false, null, 1f);
+            Shapes.SBox(t, new Vector3(0, h - 0.12f, 0), new Vector3(w + 0.14f, 0.24f, d + 0.14f), Surf.Wood, DarkWoodTint, false, null, 1f);
+
+            // Door and awning
+            Shapes.SBox(t, new Vector3(0, 1.2f, d / 2f + 0.05f), new Vector3(1.3f, 2.3f, 0.12f), Surf.Wood, WoodTint * 0.85f, false, null, 1f);
+            Shapes.SBox(t, new Vector3(0, 2.62f, d / 2f + 0.55f), new Vector3(2.4f, 0.12f, 1.1f), Surf.Roof, roof, false, null, 1f);
+
             int cols = Mathf.Max(1, Mathf.FloorToInt(w / 3.2f));
+            int sideCols = Mathf.Max(1, Mathf.FloorToInt(d / 3.6f));
             for (int f = 0; f < floors; f++)
             {
-                float y = 1.7f + f * 3.2f + (f == 0 ? 0f : 0.5f);
+                float y = 1.8f + f * 3.2f + (f == 0 ? 0f : 0.4f);
                 for (int c = 0; c < cols; c++)
                 {
                     float x = -w / 2f + (c + 0.5f) * (w / cols);
-                    if (f == 0 && Mathf.Abs(x) < 1.2f) continue;
-                    Shapes.Box(t, new Vector3(x, y, d / 2f + 0.03f), new Vector3(1f, 1f, 0.08f), Window, false);
-                    Shapes.Box(t, new Vector3(x, y, -d / 2f - 0.03f), new Vector3(1f, 1f, 0.08f), Window, false);
+                    if (f == 0 && Mathf.Abs(x) < 1.3f) continue;
+                    Window(t, new Vector3(x, y, d / 2f + 0.04f), Quaternion.identity);
+                    Window(t, new Vector3(x, y, -d / 2f - 0.04f), Quaternion.identity);
+                }
+                for (int c = 0; c < sideCols; c++)
+                {
+                    float z = -d / 2f + (c + 0.5f) * (d / sideCols);
+                    Window(t, new Vector3(w / 2f + 0.04f, y, z), Quaternion.Euler(0, 90, 0));
+                    Window(t, new Vector3(-w / 2f - 0.04f, y, z), Quaternion.Euler(0, 90, 0));
                 }
             }
 
             switch (roofType)
             {
                 case 0: // flat roof with the classic Leaf water tank
-                    Shapes.Box(t, new Vector3(0, h + 0.2f, 0), new Vector3(w + 0.5f, 0.4f, d + 0.5f), roof);
+                    Shapes.SBox(t, new Vector3(0, h + 0.2f, 0), new Vector3(w + 0.5f, 0.4f, d + 0.5f), Surf.Plaster, roof * 1.1f, true, null, 2f);
+                    Shapes.SBox(t, new Vector3(0, h + 0.65f, d / 2f + 0.15f), new Vector3(w + 0.5f, 0.5f, 0.2f), Surf.Plaster, roof, false, null, 2f);
+                    Shapes.SBox(t, new Vector3(0, h + 0.65f, -d / 2f - 0.15f), new Vector3(w + 0.5f, 0.5f, 0.2f), Surf.Plaster, roof, false, null, 2f);
                     if (rng.NextDouble() < 0.7)
                     {
-                        Vector3 tp = new Vector3(R(-w * 0.25f, w * 0.25f), h + 1.6f, R(-d * 0.25f, d * 0.25f));
-                        Shapes.Cyl(t, tp, new Vector3(1.8f, 1.2f, 1.8f), new Color(0.55f, 0.6f, 0.65f));
-                        Shapes.Cyl(t, tp + Vector3.up * 1.25f, new Vector3(1.9f, 0.08f, 1.9f), new Color(0.4f, 0.45f, 0.5f), false);
+                        Vector3 tp = new Vector3(R(-w * 0.25f, w * 0.25f), h + 0.4f, R(-d * 0.25f, d * 0.25f));
+                        foreach (float lx in new[] { -0.6f, 0.6f })
+                            Shapes.SBox(t, tp + new Vector3(lx, 0.4f, 0), new Vector3(0.15f, 0.8f, 0.15f), Surf.Metal, MetalTint * 0.7f, false, null, 1f);
+                        Shapes.SCyl(t, tp + Vector3.up * 0.8f, 0.95f, 1.6f, Surf.Metal, MetalTint, true, 1f, 1.5f);
+                        Shapes.SDome(t, tp + Vector3.up * 2.4f, 0.97f, 0.35f, Surf.Metal, MetalTint * 0.9f, false);
                     }
                     break;
                 case 1: // gabled
-                    Roof(t, new Vector3(0, h, 0), w + 1.2f, d + 1.2f, Mathf.Min(w, d) * 0.4f + 0.8f, roof);
+                    Shapes.SRoof(t, new Vector3(0, h, 0), w + 1.3f, d + 1.3f, Mathf.Min(w, d) * 0.4f + 0.8f, roof);
                     break;
                 default: // two-tier pagoda style
-                    Shapes.Box(t, new Vector3(0, h + 0.2f, 0), new Vector3(w + 1.4f, 0.4f, d + 1.4f), roof);
-                    Roof(t, new Vector3(0, h + 0.4f, 0), w * 0.7f, d * 0.7f, 2.2f, roof);
+                    Shapes.SBox(t, new Vector3(0, h + 0.2f, 0), new Vector3(w + 1.6f, 0.35f, d + 1.6f), Surf.Roof, roof, true, null, 2f);
+                    Shapes.SBox(t, new Vector3(0, h + 1f, 0), new Vector3(w * 0.6f, 1.4f, d * 0.6f), wallSurf, wall, false, null, 3f);
+                    Shapes.SRoof(t, new Vector3(0, h + 1.7f, 0), w * 0.8f, d * 0.8f, 2f, roof);
                     break;
             }
         }
@@ -407,22 +449,23 @@ namespace Naruthur
         {
             var t = Group("DomeHouse", root);
             t.position = basePos;
-            Shapes.Cyl(t, new Vector3(0, (h - 1.5f) / 2f, 0), new Vector3(r * 2f, (h + 1.5f) / 2f, r * 2f), wall);
-            Shapes.Ball(t, new Vector3(0, h, 0), new Vector3(r * 2f, r * 1.2f, r * 2f), dome, true);
-            int nw = Mathf.Max(3, Mathf.RoundToInt(r * 1.5f));
+            Shapes.SCyl(t, new Vector3(0, -1.5f, 0), r, h + 1.5f, Surf.Plaster, wall, true, 1f, 3f);
+            Shapes.SDome(t, new Vector3(0, h - 0.05f, 0), r * 1.03f, 0.65f, Surf.Plaster, dome);
+            Shapes.SCyl(t, new Vector3(0, h - 0.3f, 0), r * 1.06f, 0.3f, Surf.Plaster, wall * 0.85f, false, 1f, 3f);
+            int nw = Mathf.Max(3, Mathf.RoundToInt(r * 1.2f));
             float a0 = R(0, 360);
             for (int i = 0; i < nw; i++)
             {
                 float a = (a0 + i * 360f / nw) * Mathf.Deg2Rad;
                 var dir = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a));
-                Shapes.Box(t, dir * (r - 0.02f) + Vector3.up * (h * 0.55f), new Vector3(0.9f, 0.9f, 0.15f), Window, false, Quaternion.LookRotation(dir));
+                Window(t, dir * (r + 0.02f) + Vector3.up * (h * 0.6f), Quaternion.LookRotation(dir), 0.9f, 0.9f);
             }
-            float da = R(0, 360) * Mathf.Deg2Rad;
+            float da = (a0 + 180f / nw) * Mathf.Deg2Rad;
             var dd = new Vector3(Mathf.Cos(da), 0, Mathf.Sin(da));
-            Shapes.Box(t, dd * (r - 0.05f) + Vector3.up * 1.1f, new Vector3(1.3f, 2.2f, 0.2f), DarkWood, false, Quaternion.LookRotation(dd));
+            Shapes.SBox(t, dd * (r - 0.02f) + Vector3.up * 1.15f, new Vector3(1.3f, 2.3f, 0.3f), Surf.Wood, DarkWoodTint, false, Quaternion.LookRotation(dd), 1f);
         }
 
-        static void RingWall(World w, Transform root, Vector2 c, float radius, float height, float thick, Color col, float gapAngle, float gapHalf, float skipFrom = -1f, float skipTo = -1f)
+        static void RingWall(World w, Transform root, Vector2 c, float radius, float height, float thick, Surf surf, Color col, float gapAngle, float gapHalf, float skipFrom = -1f, float skipTo = -1f, Color? cap = null)
         {
             float step = Mathf.Rad2Deg * 8.5f / radius;
             for (float a = 0; a < 360f; a += step)
@@ -433,7 +476,10 @@ namespace Naruthur
                 var dir = new Vector3(Mathf.Cos(rad), 0, Mathf.Sin(rad));
                 Vector3 p = new Vector3(c.x, 0, c.y) + dir * radius;
                 p.y = w.Ground(p.x, p.z);
-                Shapes.Box(root, p + Vector3.up * (height / 2f - 3f), new Vector3(9.2f, height, thick), col, true, Quaternion.LookRotation(dir));
+                var rot = Quaternion.LookRotation(dir);
+                Shapes.SBox(root, p + Vector3.up * (height / 2f - 3f), new Vector3(9.2f, height, thick), surf, col, true, rot, 3f);
+                if (cap.HasValue)
+                    Shapes.SBox(root, p + Vector3.up * (height - 2.7f), new Vector3(9.4f, 0.6f, thick + 1f), Surf.Roof, cap.Value, false, rot, 2f);
             }
         }
 
@@ -443,20 +489,25 @@ namespace Naruthur
             t.position = pos;
             t.rotation = Quaternion.Euler(0, R(0, 360), 0);
             float th = (pine ? 3f : 4f) * s;
-            Shapes.Cyl(t, new Vector3(0, th / 2f - 0.3f, 0), new Vector3(0.6f * s, th / 2f + 0.3f, 0.6f * s), new Color(0.38f, 0.26f, 0.16f));
+            var trunk = Shapes.Solid(MeshGen.Cylinder(0.32f * s, th + 0.3f, 0.55f, 10, 2f), t, new Vector3(0, -0.3f, 0), Mats.Textured(Surf.Bark, new Color(0.6f, 0.46f, 0.35f)), false);
+            var cap = trunk.AddComponent<CapsuleCollider>();
+            cap.radius = 0.32f * s;
+            cap.height = th + 0.3f;
+            cap.center = new Vector3(0, (th + 0.3f) / 2f, 0);
             if (pine)
             {
-                var c = Pick(new[] { new Color(0.12f, 0.33f, 0.18f), new Color(0.15f, 0.38f, 0.2f), new Color(0.1f, 0.28f, 0.16f) });
-                Shapes.MeshObj(Shapes.Cone, t, new Vector3(0, th - 0.5f * s, 0), new Vector3(5f * s, 4.5f * s, 5f * s), c);
-                Shapes.MeshObj(Shapes.Cone, t, new Vector3(0, th + 2.3f * s, 0), new Vector3(3.8f * s, 3.8f * s, 3.8f * s), c);
-                Shapes.MeshObj(Shapes.Cone, t, new Vector3(0, th + 4.6f * s, 0), new Vector3(2.5f * s, 3f * s, 2.5f * s), c);
+                var c = Pick(new[] { new Color(0.25f, 0.45f, 0.28f), new Color(0.28f, 0.5f, 0.3f), new Color(0.22f, 0.4f, 0.26f) });
+                Shapes.SCone(t, new Vector3(0, th - 0.5f * s, 0), 2.6f * s, 4.5f * s, Surf.Leaves, c);
+                Shapes.SCone(t, new Vector3(0, th + 2.2f * s, 0), 2f * s, 3.8f * s, Surf.Leaves, c * 1.05f);
+                Shapes.SCone(t, new Vector3(0, th + 4.5f * s, 0), 1.3f * s, 3f * s, Surf.Leaves, c * 1.1f);
             }
             else
             {
-                var c = Pick(new[] { new Color(0.22f, 0.5f, 0.18f), new Color(0.28f, 0.55f, 0.2f), new Color(0.18f, 0.42f, 0.16f), new Color(0.32f, 0.56f, 0.22f) });
-                Shapes.Ball(t, new Vector3(0, th + 1.2f * s, 0), new Vector3(5f, 4.2f, 5f) * s, c);
-                Shapes.Ball(t, new Vector3(1.4f * s, th + 0.4f * s, 0.6f * s), new Vector3(3.4f, 3f, 3.4f) * s, c);
-                Shapes.Ball(t, new Vector3(-1.2f * s, th + 0.6f * s, -0.8f * s), new Vector3(3.2f, 2.8f, 3.2f) * s, c);
+                var c = Pick(new[] { new Color(0.38f, 0.62f, 0.28f), new Color(0.44f, 0.66f, 0.3f), new Color(0.32f, 0.55f, 0.25f), new Color(0.48f, 0.68f, 0.32f) });
+                Shapes.SBlob(t, new Vector3(0, th + 1.2f * s, 0), new Vector3(2.6f, 2.2f, 2.6f) * s, rng.Next(6), 0.22f, Surf.Leaves, c);
+                Shapes.SBlob(t, new Vector3(1.5f * s, th + 0.4f * s, 0.6f * s), new Vector3(1.8f, 1.6f, 1.8f) * s, rng.Next(6), 0.22f, Surf.Leaves, c * 0.95f);
+                Shapes.SBlob(t, new Vector3(-1.3f * s, th + 0.6f * s, -0.8f * s), new Vector3(1.7f, 1.5f, 1.7f) * s, rng.Next(6), 0.22f, Surf.Leaves, c * 1.05f);
+                Shapes.SBlob(t, new Vector3(0.2f * s, th + 2.4f * s, -0.3f * s), new Vector3(1.6f, 1.3f, 1.6f) * s, rng.Next(6), 0.22f, Surf.Leaves, c * 1.1f);
             }
         }
 
@@ -465,28 +516,28 @@ namespace Naruthur
         static void BuildKonoha(World w, Transform stat)
         {
             var k = Group("Hidden Leaf Village", stat);
-            var wallCol = new Color(0.86f, 0.78f, 0.62f);
-            var green = new Color(0.25f, 0.45f, 0.3f);
-            var gateRed = new Color(0.6f, 0.22f, 0.15f);
+            var wallCol = new Color(0.9f, 0.84f, 0.7f);
+            var green = new Color(0.4f, 0.62f, 0.45f);
+            var gateRed = new Color(0.78f, 0.35f, 0.25f);
 
-            RingWall(w, k, KON, 100f, 13f, 2.5f, wallCol, 270f, 7f, 38f, 142f);
+            RingWall(w, k, KON, 100f, 13f, 2.5f, Surf.Plaster, wallCol, 270f, 7f, 38f, 142f, green);
 
             // Main gate (south)
             Vector3 g = w.G(600, 330);
-            Shapes.Box(k, g + new Vector3(-12f, 6f, 0), new Vector3(3f, 15f, 3f), gateRed);
-            Shapes.Box(k, g + new Vector3(12f, 6f, 0), new Vector3(3f, 15f, 3f), gateRed);
-            Shapes.Box(k, g + new Vector3(0, 14f, 0), new Vector3(29f, 2.4f, 3.6f), gateRed);
-            Roof(k, g + new Vector3(0, 15.2f, 0), 5.5f, 31f, 2.6f, green, 90f);
-            Shapes.Box(k, g + new Vector3(-10f, 5.5f, 5f), new Vector3(0.5f, 11f, 9f), green);
-            Shapes.Box(k, g + new Vector3(10f, 5.5f, 5f), new Vector3(0.5f, 11f, 9f), green);
-            Shapes.Box(k, g + new Vector3(-10f, 5.5f, 0.6f), new Vector3(0.6f, 0.6f, 0.6f), new Color(0.9f, 0.9f, 0.85f), false);
+            Shapes.SBox(k, g + new Vector3(-12f, 6f, 0), new Vector3(3f, 15f, 3f), Surf.Wood, gateRed);
+            Shapes.SBox(k, g + new Vector3(12f, 6f, 0), new Vector3(3f, 15f, 3f), Surf.Wood, gateRed);
+            Shapes.SBox(k, g + new Vector3(0, 14f, 0), new Vector3(29f, 2.4f, 3.6f), Surf.Wood, gateRed);
+            Shapes.SRoof(k, g + new Vector3(0, 15.2f, 0), 5.5f, 31f, 2.6f, green, 90f);
+            Shapes.SBox(k, g + new Vector3(-10f, 5.5f, 5f), new Vector3(0.5f, 11f, 9f), Surf.Wood, green);
+            Shapes.SBox(k, g + new Vector3(10f, 5.5f, 5f), new Vector3(0.5f, 11f, 9f), Surf.Wood, green);
+            Shapes.SBox(k, g + new Vector3(0, 14f, -1.85f), new Vector3(6f, 1.6f, 0.1f), Surf.Plaster, new Color(0.95f, 0.93f, 0.88f), false, null, 2f);
 
             BuildHokageTower(w, k);
             BuildHokageRock(k);
             BuildIchiraku(w, k);
 
-            var walls = new[] { new Color(0.93f, 0.87f, 0.72f), new Color(0.9f, 0.8f, 0.62f), new Color(0.85f, 0.72f, 0.55f), new Color(0.8f, 0.83f, 0.75f), new Color(0.95f, 0.92f, 0.85f), new Color(0.88f, 0.7f, 0.6f) };
-            var roofs = new[] { new Color(0.65f, 0.2f, 0.15f), new Color(0.25f, 0.45f, 0.3f), new Color(0.25f, 0.35f, 0.55f), new Color(0.5f, 0.35f, 0.25f), new Color(0.6f, 0.55f, 0.5f) };
+            var walls = new[] { new Color(0.95f, 0.9f, 0.78f), new Color(0.93f, 0.83f, 0.66f), new Color(0.9f, 0.77f, 0.6f), new Color(0.84f, 0.87f, 0.78f), new Color(0.97f, 0.95f, 0.9f), new Color(0.92f, 0.75f, 0.65f) };
+            var roofs = new[] { new Color(0.78f, 0.32f, 0.25f), new Color(0.4f, 0.6f, 0.45f), new Color(0.4f, 0.5f, 0.72f), new Color(0.65f, 0.48f, 0.36f), new Color(0.72f, 0.7f, 0.66f) };
 
             for (int gx = -96; gx <= 96; gx += 16)
             {
@@ -518,8 +569,9 @@ namespace Naruthur
                 foreach (int sx in new[] { -10, 10 })
                 {
                     var lp = w.G(600 + sx, z);
-                    Shapes.Box(k, lp + Vector3.up * 1.5f, new Vector3(0.2f, 3f, 0.2f), DarkWood, false);
+                    Shapes.SBox(k, lp + Vector3.up * 1.5f, new Vector3(0.2f, 3f, 0.2f), Surf.Wood, DarkWoodTint, false, null, 1f);
                     Shapes.Box(k, lp + Vector3.up * 3.2f, new Vector3(0.6f, 0.8f, 0.6f), new Color(1f, 0.85f, 0.6f), false, null, 1.2f);
+                    Shapes.SRoof(k, lp + Vector3.up * 3.6f, 0.9f, 0.9f, 0.4f, DarkWoodTint, 0f, false);
                 }
             }
         }
@@ -527,78 +579,88 @@ namespace Naruthur
         static void BuildHokageTower(World w, Transform k)
         {
             Vector3 tw = w.G(600, 482);
-            var red = new Color(0.75f, 0.25f, 0.18f);
-            var dark = new Color(0.45f, 0.14f, 0.1f);
-            Shapes.Cyl(k, tw + Vector3.up * 8f, new Vector3(28f, 10f, 28f), red);
-            Shapes.Cyl(k, tw + Vector3.up * 10f, new Vector3(28.3f, 0.4f, 28.3f), new Color(0.95f, 0.92f, 0.85f), false);
-            Shapes.Cyl(k, tw + Vector3.up * 18.3f, new Vector3(33f, 0.5f, 33f), dark);
-            Shapes.Cyl(k, tw + Vector3.up * 21f, new Vector3(20f, 2.5f, 20f), red);
-            Shapes.MeshObj(Shapes.Cone, k, tw + Vector3.up * 23.4f, new Vector3(26f, 7f, 26f), dark, true);
+            var red = new Color(0.85f, 0.38f, 0.28f);
+            var dark = new Color(0.6f, 0.25f, 0.2f);
+            var cream = new Color(0.96f, 0.93f, 0.86f);
+            Shapes.SCyl(k, tw + Vector3.down * 2f, 14f, 20f, Surf.Plaster, red, true, 1f, 4f);
+            Shapes.SCyl(k, tw + Vector3.up * 9.8f, 14.1f, 0.5f, Surf.Plaster, cream, false);
+            Shapes.SCyl(k, tw + Vector3.up * 18f, 16.5f, 0.6f, Surf.Roof, dark, true);
+            Shapes.SCyl(k, tw + Vector3.up * 18.5f, 10f, 5f, Surf.Plaster, red, true, 1f, 4f);
+            Shapes.SCone(k, tw + Vector3.up * 23.4f, 13f, 7f, Surf.Roof, dark, true);
             for (int i = 0; i < 18; i++)
             {
                 float a = i * 20f * Mathf.Deg2Rad;
                 var dir = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a));
                 foreach (float y in new[] { 5f, 13f })
-                    Shapes.Box(k, tw + dir * 14.02f + Vector3.up * y, new Vector3(2f, 1.8f, 0.3f), Window, false, Quaternion.LookRotation(dir));
+                    Window(k, tw + dir * 14.03f + Vector3.up * y, Quaternion.LookRotation(dir), 1.8f, 1.6f);
             }
-            // "Fire" emblem disc and entrance
-            Shapes.Cyl(k, tw + new Vector3(0, 15f, -14.3f), new Vector3(5f, 0.1f, 5f), new Color(0.95f, 0.92f, 0.85f), false, Quaternion.Euler(90, 0, 0));
+            // "Fire" emblem and entrance
+            Shapes.Make(PrimitiveType.Cylinder, k, tw + new Vector3(0, 15f, -14.3f), new Vector3(5f, 0.1f, 5f), cream, false, Quaternion.Euler(90, 0, 0));
             Shapes.Box(k, tw + new Vector3(0, 15f, -14.45f), new Vector3(0.6f, 3f, 0.1f), red, false);
             Shapes.Box(k, tw + new Vector3(-1f, 14.5f, -14.45f), new Vector3(0.5f, 2f, 0.1f), red, false, Quaternion.Euler(0, 0, 30));
             Shapes.Box(k, tw + new Vector3(1f, 14.5f, -14.45f), new Vector3(0.5f, 2f, 0.1f), red, false, Quaternion.Euler(0, 0, -30));
-            Shapes.Box(k, tw + new Vector3(0, 1.5f, -14f), new Vector3(4f, 3f, 1f), DarkWood, false);
+            Shapes.SBox(k, tw + new Vector3(0, 1.5f, -14f), new Vector3(4f, 3f, 1f), Surf.Wood, DarkWoodTint, false, null, 1f);
         }
 
         static void BuildHokageRock(Transform k)
         {
             float kh = konohaH;
-            var rock = new Color(0.62f, 0.55f, 0.48f);
-            var rock2 = new Color(0.56f, 0.5f, 0.44f);
+            var rock = RockTint;
+            var rock2 = RockTint * 0.92f;
             Vector3 rc = new Vector3(600, kh, 570);
-            Shapes.Box(k, rc + new Vector3(0, 20f, 0), new Vector3(240f, 48f, 40f), rock);
-            Shapes.Box(k, rc + new Vector3(-80f, 46f, 5f), new Vector3(70f, 10f, 34f), rock2);
-            Shapes.Box(k, rc + new Vector3(40f, 47f, 8f), new Vector3(90f, 8f, 30f), rock2);
-            Shapes.Box(k, rc + new Vector3(100f, 44f, 0), new Vector3(50f, 12f, 36f), rock);
-            Shapes.Box(k, rc + new Vector3(-115f, 12f, -4f), new Vector3(30f, 30f, 40f), rock2, true, Quaternion.Euler(0, 20, 0));
-            Shapes.Box(k, rc + new Vector3(115f, 12f, -4f), new Vector3(30f, 30f, 40f), rock2, true, Quaternion.Euler(0, -20, 0));
+            Shapes.SBox(k, rc + new Vector3(0, 20f, 0), new Vector3(240f, 48f, 40f), Surf.Rock, rock, true, null, 8f);
+            Shapes.SBox(k, rc + new Vector3(-80f, 46f, 5f), new Vector3(70f, 10f, 34f), Surf.Rock, rock2, true, null, 8f);
+            Shapes.SBox(k, rc + new Vector3(40f, 47f, 8f), new Vector3(90f, 8f, 30f), Surf.Rock, rock2, true, null, 8f);
+            Shapes.SBox(k, rc + new Vector3(100f, 44f, 0), new Vector3(50f, 12f, 36f), Surf.Rock, rock, true, null, 8f);
+            Shapes.SBox(k, rc + new Vector3(-115f, 12f, -4f), new Vector3(30f, 30f, 40f), Surf.Rock, rock2, true, Quaternion.Euler(0, 20, 0), 8f);
+            Shapes.SBox(k, rc + new Vector3(115f, 12f, -4f), new Vector3(30f, 30f, 40f), Surf.Rock, rock2, true, Quaternion.Euler(0, -20, 0), 8f);
+            for (int i = 0; i < 14; i++)
+            {
+                var bp = rc + new Vector3(R(-120, 120), R(44, 50), R(-10, 15));
+                Shapes.SBlob(k, bp, new Vector3(R(6, 12), R(3, 6), R(6, 12)), rng.Next(6), 0.3f, Surf.Rock, rock2);
+            }
 
             float[] xs = { -60f, -20f, 20f, 60f };
             for (int i = 0; i < 4; i++) HokageFace(k, new Vector3(600 + xs[i], kh + 25f, 550f), i);
         }
 
+        static void FB(Transform k, Vector3 pos, Vector3 size, Color c, bool col = true, Quaternion? rot = null)
+            => Shapes.SBox(k, pos, size, Surf.Rock, c, col, rot, 6f);
+
         static void HokageFace(Transform k, Vector3 p, int i)
         {
-            var face = new Color(0.72f, 0.65f, 0.56f);
-            var hair = new Color(0.6f, 0.54f, 0.47f);
-            var dark = new Color(0.28f, 0.25f, 0.22f);
-            Shapes.Box(k, p + new Vector3(0, 0, -2.5f), new Vector3(19f, 24f, 5f), face);
-            Shapes.Box(k, p + new Vector3(4.5f, 3f, -5.2f), new Vector3(4f, 1.6f, 0.8f), dark, false);
-            Shapes.Box(k, p + new Vector3(-4.5f, 3f, -5.2f), new Vector3(4f, 1.6f, 0.8f), dark, false);
-            Shapes.Box(k, p + new Vector3(4.5f, 5.3f, -5.4f), new Vector3(5f, 1.1f, 1.2f), hair, false);
-            Shapes.Box(k, p + new Vector3(-4.5f, 5.3f, -5.4f), new Vector3(5f, 1.1f, 1.2f), hair, false);
-            Shapes.Box(k, p + new Vector3(0, -1f, -6f), new Vector3(2.6f, 6f, 2.4f), face, false);
-            Shapes.Box(k, p + new Vector3(0, -7f, -5.3f), new Vector3(6.5f, 0.9f, 0.8f), dark, false);
+            var face = new Color(0.8f, 0.74f, 0.65f);
+            var hair = new Color(0.68f, 0.62f, 0.55f);
+            var dark = new Color(0.35f, 0.32f, 0.28f);
+            FB(k, p + new Vector3(0, 0, -2.5f), new Vector3(19f, 24f, 5f), face);
+            Shapes.SBlob(k, p + new Vector3(0, -8f, -3.5f), new Vector3(8f, 4f, 3f), 1, 0.15f, Surf.Rock, face);
+            FB(k, p + new Vector3(4.5f, 3f, -5.2f), new Vector3(4f, 1.6f, 0.8f), dark, false);
+            FB(k, p + new Vector3(-4.5f, 3f, -5.2f), new Vector3(4f, 1.6f, 0.8f), dark, false);
+            FB(k, p + new Vector3(4.5f, 5.3f, -5.4f), new Vector3(5f, 1.1f, 1.2f), hair, false);
+            FB(k, p + new Vector3(-4.5f, 5.3f, -5.4f), new Vector3(5f, 1.1f, 1.2f), hair, false);
+            FB(k, p + new Vector3(0, -1f, -6f), new Vector3(2.6f, 6f, 2.4f), face, false);
+            FB(k, p + new Vector3(0, -7f, -5.3f), new Vector3(6.5f, 0.9f, 0.8f), dark, false);
             switch (i)
             {
                 case 0:
-                    Shapes.Box(k, p + new Vector3(0, 12f, -2f), new Vector3(22f, 6f, 6f), hair);
-                    Shapes.Box(k, p + new Vector3(11f, -2f, -2f), new Vector3(3.5f, 26f, 5f), hair);
-                    Shapes.Box(k, p + new Vector3(-11f, -2f, -2f), new Vector3(3.5f, 26f, 5f), hair);
+                    FB(k, p + new Vector3(0, 12f, -2f), new Vector3(22f, 6f, 6f), hair);
+                    FB(k, p + new Vector3(11f, -2f, -2f), new Vector3(3.5f, 26f, 5f), hair);
+                    FB(k, p + new Vector3(-11f, -2f, -2f), new Vector3(3.5f, 26f, 5f), hair);
                     break;
                 case 1:
-                    Shapes.Box(k, p + new Vector3(0, 12.5f, -2f), new Vector3(21f, 5f, 6f), hair);
+                    FB(k, p + new Vector3(0, 12.5f, -2f), new Vector3(21f, 5f, 6f), hair);
                     for (int s = -2; s <= 2; s++)
-                        Shapes.Box(k, p + new Vector3(s * 4f, 15f, -2f), new Vector3(3f, 4f, 5f), hair, true, Quaternion.Euler(0, 0, s * 15f));
+                        FB(k, p + new Vector3(s * 4f, 15f, -2f), new Vector3(3f, 4f, 5f), hair, true, Quaternion.Euler(0, 0, s * 15f));
                     break;
                 case 2:
-                    Shapes.Box(k, p + new Vector3(0, 13f, -2f), new Vector3(24f, 5f, 8f), hair);
-                    Shapes.Box(k, p + new Vector3(0, 16.5f, -2f), new Vector3(14f, 3f, 6f), hair);
+                    FB(k, p + new Vector3(0, 13f, -2f), new Vector3(24f, 5f, 8f), hair);
+                    FB(k, p + new Vector3(0, 16.5f, -2f), new Vector3(14f, 3f, 6f), hair);
                     break;
                 default:
                     for (int s = -2; s <= 2; s++)
-                        Shapes.Box(k, p + new Vector3(s * 4.5f, 13f, -2f), new Vector3(4f, 9f, 5f), hair, true, Quaternion.Euler(0, 0, -s * 12f));
-                    Shapes.Box(k, p + new Vector3(10.5f, 0, -3f), new Vector3(2.5f, 16f, 4f), hair);
-                    Shapes.Box(k, p + new Vector3(-10.5f, 0, -3f), new Vector3(2.5f, 16f, 4f), hair);
+                        FB(k, p + new Vector3(s * 4.5f, 13f, -2f), new Vector3(4f, 9f, 5f), hair, true, Quaternion.Euler(0, 0, -s * 12f));
+                    FB(k, p + new Vector3(10.5f, 0, -3f), new Vector3(2.5f, 16f, 4f), hair);
+                    FB(k, p + new Vector3(-10.5f, 0, -3f), new Vector3(2.5f, 16f, 4f), hair);
                     break;
             }
         }
@@ -608,15 +670,14 @@ namespace Naruthur
             var t = Group("Ichiraku Ramen", k);
             t.position = w.G(620, 397);
             t.rotation = Quaternion.Euler(0, -90, 0);
-            var wood = new Color(0.7f, 0.55f, 0.35f);
-            Shapes.Box(t, new Vector3(0, 1.5f, -1.5f), new Vector3(7f, 4f, 3f), wood);
-            Shapes.Box(t, new Vector3(0, 0.55f, 0.6f), new Vector3(6.5f, 1.1f, 1.1f), DarkWood);
-            Shapes.Box(t, new Vector3(0, 3.6f, 0.2f), new Vector3(7.6f, 0.25f, 4.6f), new Color(0.55f, 0.2f, 0.15f), false, Quaternion.Euler(-12, 0, 0));
+            Shapes.SBox(t, new Vector3(0, 1.5f, -1.5f), new Vector3(7f, 4f, 3f), Surf.Wood, WoodTint, true, null, 1.5f);
+            Shapes.SBox(t, new Vector3(0, 0.55f, 0.6f), new Vector3(6.5f, 1.1f, 1.1f), Surf.Wood, DarkWoodTint, true, null, 1f);
+            Shapes.SBox(t, new Vector3(0, 3.6f, 0.2f), new Vector3(7.6f, 0.25f, 4.6f), Surf.Roof, new Color(0.7f, 0.3f, 0.25f), false, Quaternion.Euler(-12, 0, 0), 1.5f);
             for (int i = 0; i < 5; i++)
-                Shapes.Box(t, new Vector3(-2.6f + i * 1.3f, 2.8f, 1.15f), new Vector3(1.15f, 1f, 0.05f), new Color(0.95f, 0.95f, 0.92f), false);
+                Shapes.SBox(t, new Vector3(-2.6f + i * 1.3f, 2.8f, 1.15f), new Vector3(1.15f, 1f, 0.05f), Surf.Cloth, new Color(0.97f, 0.97f, 0.94f), false, null, 1f);
             Shapes.Box(t, new Vector3(0, 4.3f, 1f), new Vector3(4f, 0.8f, 0.15f), new Color(0.8f, 0.15f, 0.1f), false, null, 0.4f);
             for (int i = 0; i < 4; i++)
-                Shapes.Cyl(t, new Vector3(-2.2f + i * 1.45f, 0.4f, 1.8f), new Vector3(0.6f, 0.4f, 0.6f), new Color(0.8f, 0.2f, 0.15f), false);
+                Shapes.SCyl(t, new Vector3(-2.2f + i * 1.45f, 0f, 1.8f), 0.3f, 0.8f, Surf.Cloth, new Color(0.85f, 0.25f, 0.2f), false, 1f, 1f);
         }
 
         // ------------------------------------------------------------------ other locations
@@ -629,40 +690,40 @@ namespace Naruthur
             {
                 Vector3 p = c + new Vector3(-6f + i * 6f, 0, 22f);
                 p.y = w.Ground(p.x, p.z);
-                Shapes.Cyl(t, p + Vector3.up * 0.9f, new Vector3(0.7f, 1.3f, 0.7f), Wood);
+                Shapes.SCyl(t, p + Vector3.down * 0.4f, 0.35f, 2.6f, Surf.Bark, WoodTint, true, 1f, 1f);
             }
             Vector3 m = c + new Vector3(14f, 0, 24f);
             m.y = w.Ground(m.x, m.z);
-            Shapes.Box(t, m + Vector3.up * 1.1f, new Vector3(1.4f, 2.6f, 0.7f), new Color(0.3f, 0.3f, 0.33f));
+            Shapes.SBox(t, m + Vector3.up * 1.1f, new Vector3(1.4f, 2.6f, 0.7f), Surf.Stone, new Color(0.45f, 0.45f, 0.48f), true, null, 1f);
             for (int a = 0; a < 360; a += 12)
             {
                 var dir = new Vector3(Mathf.Cos(a * Mathf.Deg2Rad), 0, Mathf.Sin(a * Mathf.Deg2Rad));
                 Vector3 p = c + dir * 30f;
                 p.y = w.Ground(p.x, p.z);
-                Shapes.Box(t, p + Vector3.up * 0.3f, new Vector3(1.4f, 1f, 1.4f), Rock, true, Quaternion.Euler(0, a, 0));
+                Shapes.SBlob(t, p + Vector3.up * 0.2f, new Vector3(0.9f, 0.6f, 0.9f), rng.Next(6), 0.25f, Surf.Rock, RockTint, true);
             }
         }
 
         static void BuildSuna(World w, Transform stat)
         {
             var s = Group("Hidden Sand Village", stat);
-            var sand = new Color(0.82f, 0.7f, 0.5f);
-            var cliff = new Color(0.72f, 0.58f, 0.4f);
+            var sand = new Color(0.9f, 0.78f, 0.58f);
+            var cliff = new Color(0.82f, 0.68f, 0.5f);
             float h = flats[2].h;
-            RingWall(w, s, SUNA, 92f, 24f, 7f, cliff, 306f, 8f);
+            RingWall(w, s, SUNA, 92f, 24f, 7f, Surf.Rock, cliff, 306f, 8f);
 
             Vector3 c = new Vector3(SUNA.x, h, SUNA.y);
-            Shapes.Cyl(s, c + Vector3.up * 9f, new Vector3(30f, 11f, 30f), sand);
-            Shapes.Ball(s, c + Vector3.up * 20f, new Vector3(30f, 18f, 30f), new Color(0.88f, 0.78f, 0.6f), true);
-            Shapes.Cyl(s, c + new Vector3(0, 23f, -12.6f), new Vector3(4.5f, 0.1f, 4.5f), new Color(0.3f, 0.5f, 0.75f), false, Quaternion.Euler(70, 0, 0));
+            Shapes.SCyl(s, c + Vector3.down * 2f, 15f, 22f, Surf.Plaster, sand, true, 1f, 4f);
+            Shapes.SDome(s, c + Vector3.up * 19.9f, 15.4f, 0.6f, Surf.Plaster, new Color(0.94f, 0.85f, 0.68f));
+            Shapes.Make(PrimitiveType.Cylinder, s, c + new Vector3(0, 23f, -12.6f), new Vector3(4.5f, 0.1f, 4.5f), new Color(0.3f, 0.5f, 0.75f), false, Quaternion.Euler(70, 0, 0));
             for (int i = 0; i < 12; i++)
             {
                 float a = i * 30f * Mathf.Deg2Rad;
                 var dir = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a));
-                Shapes.Box(s, c + dir * 15.02f + Vector3.up * 12f, new Vector3(1.5f, 1.5f, 0.3f), Window, false, Quaternion.LookRotation(dir));
+                Window(s, c + dir * 15.03f + Vector3.up * 12f, Quaternion.LookRotation(dir), 1.5f, 1.5f);
             }
 
-            var walls = new[] { sand, new Color(0.86f, 0.75f, 0.55f), new Color(0.78f, 0.66f, 0.47f), new Color(0.9f, 0.8f, 0.62f) };
+            var walls = new[] { sand, new Color(0.92f, 0.82f, 0.62f), new Color(0.85f, 0.73f, 0.55f), new Color(0.95f, 0.87f, 0.7f) };
             var placed = new List<Vector2>();
             for (int i = 0; i < 120 && placed.Count < 34; i++)
             {
@@ -672,7 +733,7 @@ namespace Naruthur
                 if (TooClose(placed, p2, 13f)) continue;
                 placed.Add(p2);
                 Vector3 bp = w.G(p2.x, p2.y);
-                if (rng.NextDouble() < 0.7) DomeHouse(s, bp, R(3.5f, 6f), R(4f, 8f), Pick(walls), Pick(walls) * 1.05f);
+                if (rng.NextDouble() < 0.7) DomeHouse(s, bp, R(3.5f, 6f), R(4f, 8f), Pick(walls), Pick(walls) * 1.04f);
                 else House(s, bp, R(0, 360), R(7, 10), R(7, 10), R(4, 7), Pick(walls), Pick(walls) * 0.9f, 0);
             }
         }
@@ -680,19 +741,18 @@ namespace Naruthur
         static void BuildKiri(World w, Transform stat)
         {
             var k = Group("Hidden Mist Village", stat);
-            var blueGray = new Color(0.55f, 0.62f, 0.68f);
-            var walls = new[] { blueGray, new Color(0.62f, 0.66f, 0.7f), new Color(0.5f, 0.56f, 0.6f), new Color(0.7f, 0.72f, 0.74f) };
-            var domes = new[] { new Color(0.4f, 0.55f, 0.6f), new Color(0.35f, 0.5f, 0.45f), new Color(0.45f, 0.5f, 0.6f) };
+            var walls = new[] { new Color(0.68f, 0.74f, 0.8f), new Color(0.74f, 0.78f, 0.82f), new Color(0.62f, 0.68f, 0.72f), new Color(0.8f, 0.82f, 0.84f) };
+            var domes = new[] { new Color(0.5f, 0.68f, 0.72f), new Color(0.45f, 0.62f, 0.56f), new Color(0.55f, 0.6f, 0.72f) };
             float h = flats[3].h;
             Vector3 c = new Vector3(KIRI.x, h, KIRI.y);
-            Shapes.Cyl(k, c + Vector3.up * 7f, new Vector3(26f, 9f, 26f), new Color(0.82f, 0.82f, 0.8f));
-            Shapes.Ball(k, c + Vector3.up * 16f, new Vector3(26f, 14f, 26f), new Color(0.35f, 0.6f, 0.55f), true);
-            Shapes.Cyl(k, c + Vector3.up * 24f, new Vector3(2f, 2f, 2f), new Color(0.35f, 0.6f, 0.55f));
+            Shapes.SCyl(k, c + Vector3.down * 2f, 13f, 18f, Surf.Plaster, new Color(0.9f, 0.9f, 0.88f), true, 1f, 4f);
+            Shapes.SDome(k, c + Vector3.up * 15.9f, 13.4f, 0.55f, Surf.Roof, new Color(0.45f, 0.72f, 0.65f));
+            Shapes.SCyl(k, c + Vector3.up * 22f, 1f, 3f, Surf.Metal, MetalTint);
             for (int i = 0; i < 12; i++)
             {
                 float a = i * 30f * Mathf.Deg2Rad;
                 var dir = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a));
-                Shapes.Box(k, c + dir * 13.02f + Vector3.up * 9f, new Vector3(1.6f, 1.4f, 0.3f), Window, false, Quaternion.LookRotation(dir));
+                Window(k, c + dir * 13.03f + Vector3.up * 9f, Quaternion.LookRotation(dir), 1.6f, 1.4f);
             }
 
             var placed = new List<Vector2>();
@@ -706,14 +766,13 @@ namespace Naruthur
                 if (rng.NextDouble() < 0.5) DomeHouse(k, bp, R(4f, 6f), R(6f, 12f), Pick(walls), Pick(domes));
                 else House(k, bp, R(0, 360), R(8, 11), R(8, 11), R(6, 12), Pick(walls), Pick(domes), 0);
             }
-            // Pipes between some buildings
             for (int i = 0; i + 1 < placed.Count; i += 3)
             {
                 Vector3 a = w.G(placed[i].x, placed[i].y) + Vector3.up * 5f;
                 Vector3 b = w.G(placed[i + 1].x, placed[i + 1].y) + Vector3.up * 5f;
                 float len = Vector3.Distance(a, b);
                 if (len > 28f) continue;
-                Shapes.Cyl(k, (a + b) / 2f, new Vector3(0.4f, len / 2f, 0.4f), new Color(0.4f, 0.42f, 0.45f), false, Quaternion.FromToRotation(Vector3.up, b - a));
+                Shapes.Solid(MeshGen.Cylinder(0.22f, len, 1f, 10, 1.5f), k, a, Mats.Textured(Surf.Metal, MetalTint * 0.8f), false, Quaternion.FromToRotation(Vector3.up, b - a));
             }
         }
 
@@ -722,27 +781,28 @@ namespace Naruthur
             var t = Group("Tanzaku Town", stat);
             float h = flats[4].h;
             Vector3 c = new Vector3(TANZ.x, h, TANZ.y);
-            var stone = new Color(0.55f, 0.55f, 0.55f);
-            var white = new Color(0.92f, 0.9f, 0.86f);
-            var roof = new Color(0.25f, 0.3f, 0.4f);
-            Shapes.Box(t, c + Vector3.up * 3f, new Vector3(26f, 8f, 26f), stone);
+            var white = new Color(0.97f, 0.95f, 0.92f);
+            var roof = new Color(0.38f, 0.45f, 0.58f);
+            Shapes.SBox(t, c + Vector3.up * 3f, new Vector3(26f, 8f, 26f), Surf.Stone, StoneTint * 0.9f, true, null, 3f);
             float y = 7f;
             float[] sizes = { 18f, 13f, 8f };
             foreach (var sz in sizes)
             {
-                Shapes.Box(t, c + Vector3.up * (y + 3f), new Vector3(sz, 6f, sz), white);
+                Shapes.SBox(t, c + Vector3.up * (y + 3f), new Vector3(sz, 6f, sz), Surf.Plaster, white, true, null, 3f);
                 for (int i = 0; i < 4; i++)
                 {
-                    var dir = Quaternion.Euler(0, i * 90, 0) * Vector3.forward;
-                    Shapes.Box(t, c + dir * (sz / 2f + 0.02f) + Vector3.up * (y + 3.5f), new Vector3(sz * 0.5f, 1.5f, 0.1f), Window, false, Quaternion.LookRotation(dir));
+                    var rot = Quaternion.Euler(0, i * 90, 0);
+                    var dir = rot * Vector3.forward;
+                    for (int wi = -1; wi <= 1; wi++)
+                        Window(t, c + dir * (sz / 2f + 0.04f) + rot * Vector3.right * wi * sz * 0.28f + Vector3.up * (y + 3.5f), rot, 1.3f, 1.5f);
                 }
-                Shapes.Box(t, c + Vector3.up * (y + 6.2f), new Vector3(sz + 4f, 0.4f, sz + 4f), roof);
-                Roof(t, c + Vector3.up * (y + 6.4f), sz + 2f, sz * 0.8f, 3f, roof, 0f);
+                Shapes.SBox(t, c + Vector3.up * (y + 6.2f), new Vector3(sz + 4f, 0.4f, sz + 4f), Surf.Roof, roof, true, null, 2f);
+                Shapes.SRoof(t, c + Vector3.up * (y + 6.4f), sz + 2f, sz * 0.8f, 3f, roof);
                 y += 7.5f;
             }
 
-            var walls = new[] { new Color(0.9f, 0.85f, 0.75f), new Color(0.8f, 0.7f, 0.6f), new Color(0.85f, 0.8f, 0.72f) };
-            var roofs = new[] { new Color(0.3f, 0.3f, 0.35f), new Color(0.55f, 0.25f, 0.2f), new Color(0.3f, 0.4f, 0.3f) };
+            var walls = new[] { new Color(0.95f, 0.9f, 0.8f), new Color(0.88f, 0.78f, 0.66f), new Color(0.92f, 0.86f, 0.78f) };
+            var roofs = new[] { new Color(0.42f, 0.42f, 0.48f), new Color(0.7f, 0.35f, 0.28f), new Color(0.42f, 0.55f, 0.42f) };
             var placed = new List<Vector2>();
             for (int i = 0; i < 100 && placed.Count < 24; i++)
             {
@@ -757,7 +817,7 @@ namespace Naruthur
             {
                 float a = i * (360f / 14f) * Mathf.Deg2Rad;
                 Vector3 p = w.G(TANZ.x + Mathf.Cos(a) * 19f, TANZ.y + Mathf.Sin(a) * 19f);
-                Shapes.Box(t, p + Vector3.up * 1.2f, new Vector3(0.2f, 2.4f, 0.2f), DarkWood, false);
+                Shapes.SBox(t, p + Vector3.up * 1.2f, new Vector3(0.2f, 2.4f, 0.2f), Surf.Wood, DarkWoodTint, false, null, 1f);
                 Shapes.Ball(t, p + Vector3.up * 2.7f, new Vector3(0.7f, 0.9f, 0.7f), new Color(1f, 0.25f, 0.15f), false, null, 1.5f);
             }
         }
@@ -765,8 +825,8 @@ namespace Naruthur
         static void BuildFarm(World w, Transform stat)
         {
             var f = Group("Farming Village", stat);
-            var thatch = new Color(0.75f, 0.65f, 0.35f);
-            var walls = new[] { new Color(0.75f, 0.6f, 0.42f), new Color(0.7f, 0.55f, 0.4f), new Color(0.82f, 0.72f, 0.55f) };
+            var thatch = new Color(0.85f, 0.74f, 0.45f);
+            var walls = new[] { new Color(0.8f, 0.62f, 0.45f), new Color(0.75f, 0.58f, 0.42f), new Color(0.86f, 0.74f, 0.58f) };
             var placed = new List<Vector2>();
             for (int i = 0; i < 80 && placed.Count < 9; i++)
             {
@@ -774,16 +834,15 @@ namespace Naruthur
                 var p2 = FARM + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * r;
                 if (TooClose(placed, p2, 12f)) continue;
                 placed.Add(p2);
-                House(f, w.G(p2.x, p2.y), R(0, 360), R(6, 9), R(6, 9), R(3.5f, 5f), Pick(walls), thatch, 1);
+                House(f, w.G(p2.x, p2.y), R(0, 360), R(6, 9), R(6, 9), R(3.5f, 5f), Pick(walls), thatch, 1, Surf.Wood);
             }
-            // Crop fields
             for (int fi = 0; fi < 3; fi++)
             {
                 Vector2 fc = FARM + new Vector2(-40f + fi * 30f, -38f);
                 for (int row = 0; row < 7; row++)
                 {
                     Vector3 p = w.G(fc.x, fc.y + row * 2.4f);
-                    Shapes.Box(f, p + Vector3.up * 0.3f, new Vector3(20f, 0.8f, 1f), new Color(0.3f + fi * 0.1f, 0.55f, 0.2f), false);
+                    Shapes.SBox(f, p + Vector3.up * 0.3f, new Vector3(20f, 0.8f, 1f), Surf.Leaves, new Color(0.45f + fi * 0.12f, 0.68f, 0.3f), false, null, 1.5f);
                 }
             }
         }
@@ -791,27 +850,27 @@ namespace Naruthur
         static void BuildValley(World w, Transform stat)
         {
             var v = Group("Valley of the End", stat);
-            var stone = new Color(0.55f, 0.53f, 0.5f);
+            var stone = RockTint * 0.95f;
             for (int side = -1; side <= 1; side += 2)
             {
                 Vector3 b = w.G(VALLEY.x + side * 38f, VALLEY.y);
                 var t = Group("Statue", v);
                 t.position = b;
                 t.rotation = Quaternion.Euler(0, side < 0 ? 90f : -90f, 0);
-                Shapes.Box(t, new Vector3(0, 2f, 0), new Vector3(12f, 12f, 12f), stone);
-                Shapes.Box(t, new Vector3(-2f, 14f, 0), new Vector3(3.5f, 14f, 4f), stone);
-                Shapes.Box(t, new Vector3(2f, 14f, 0), new Vector3(3.5f, 14f, 4f), stone);
-                Shapes.Box(t, new Vector3(0, 27f, 0), new Vector3(10f, 14f, 6f), stone);
-                Shapes.Box(t, new Vector3(0, 37f, 0), new Vector3(6f, 6f, 6f), stone);
-                Shapes.Box(t, new Vector3(0, 40.5f, -0.5f), new Vector3(6.6f, 2f, 6.6f), stone * 0.9f);
-                Shapes.Box(t, new Vector3(0, 30f, 4.5f), new Vector3(2.2f, 9f, 2.2f), stone, true, Quaternion.Euler(-20, 0, 0));
-                Shapes.Box(t, new Vector3(-6f, 26f, 0), new Vector3(2.5f, 12f, 2.5f), stone);
+                Shapes.SBox(t, new Vector3(0, 2f, 0), new Vector3(12f, 12f, 12f), Surf.Rock, stone, true, null, 6f);
+                Shapes.SBox(t, new Vector3(-2f, 14f, 0), new Vector3(3.5f, 14f, 4f), Surf.Rock, stone, true, null, 6f);
+                Shapes.SBox(t, new Vector3(2f, 14f, 0), new Vector3(3.5f, 14f, 4f), Surf.Rock, stone, true, null, 6f);
+                Shapes.SBox(t, new Vector3(0, 27f, 0), new Vector3(10f, 14f, 6f), Surf.Rock, stone, true, null, 6f);
+                Shapes.SBlob(t, new Vector3(0, 37f, 0), new Vector3(3.3f, 3.6f, 3.3f), 2, 0.08f, Surf.Rock, stone, true);
+                Shapes.SBox(t, new Vector3(0, 40.5f, -0.5f), new Vector3(6.6f, 2f, 6.6f), Surf.Rock, stone * 0.9f, true, null, 6f);
+                Shapes.SBox(t, new Vector3(0, 30f, 4.5f), new Vector3(2.2f, 9f, 2.2f), Surf.Rock, stone, true, Quaternion.Euler(-20, 0, 0), 6f);
+                Shapes.SBox(t, new Vector3(-6f, 26f, 0), new Vector3(2.5f, 12f, 2.5f), Surf.Rock, stone, true, null, 6f);
             }
         }
 
         static void BuildCamps(World w, Transform stat)
         {
-            var tentCols = new[] { new Color(0.45f, 0.4f, 0.3f), new Color(0.35f, 0.38f, 0.28f), new Color(0.5f, 0.35f, 0.25f) };
+            var tentCols = new[] { new Color(0.62f, 0.56f, 0.42f), new Color(0.5f, 0.55f, 0.4f), new Color(0.68f, 0.5f, 0.36f) };
             foreach (var c in w.camps)
             {
                 var g = Group(c.name, stat);
@@ -820,8 +879,13 @@ namespace Naruthur
                 bool akatsuki = c.name.Contains("Akatsuki");
 
                 // Campfire
-                Shapes.Box(g, p + new Vector3(0, 0.2f, 0), new Vector3(2f, 0.3f, 0.35f), DarkWood, false, Quaternion.Euler(0, 30, 0));
-                Shapes.Box(g, p + new Vector3(0, 0.2f, 0), new Vector3(2f, 0.3f, 0.35f), DarkWood, false, Quaternion.Euler(0, -30, 0));
+                for (int i = 0; i < 4; i++)
+                    Shapes.Solid(MeshGen.Cylinder(0.15f, 1.8f, 1f, 8, 1f), g, p + Quaternion.Euler(0, i * 45f, 0) * new Vector3(-0.9f, 0.15f, 0), Mats.Textured(Surf.Bark, WoodTint * 0.7f), false, Quaternion.Euler(0, i * 45f, -90f));
+                for (int i = 0; i < 8; i++)
+                {
+                    float a = i * 45f * Mathf.Deg2Rad;
+                    Shapes.SBlob(g, p + new Vector3(Mathf.Cos(a), 0.1f, Mathf.Sin(a)) * 1.4f, Vector3.one * 0.35f, i % 6, 0.3f, Surf.Rock, RockTint * 0.8f);
+                }
                 Shapes.Ball(g, p + new Vector3(0, 0.6f, 0), new Vector3(0.9f, 1.1f, 0.9f), new Color(1f, 0.5f, 0.1f), false, null, 3f);
                 var lgo = new GameObject("Fire Light");
                 lgo.transform.SetParent(g);
@@ -839,9 +903,9 @@ namespace Naruthur
                         float a = (i * 40f + 20f) * Mathf.Deg2Rad;
                         Vector3 rp = p + new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)) * 16f;
                         rp.y = w.Ground(rp.x, rp.z);
-                        Shapes.Box(g, rp + Vector3.up * 5f, new Vector3(7f, 14f, 6f), new Color(0.3f, 0.28f, 0.28f), true, Quaternion.Euler(R(-8, 8), R(0, 360), R(-8, 8)));
+                        Shapes.SBlob(g, rp + Vector3.up * 4f, new Vector3(R(4, 6), R(7, 10), R(4, 6)), rng.Next(6), 0.3f, Surf.Rock, new Color(0.45f, 0.42f, 0.42f), true, Quaternion.Euler(0, R(0, 360), 0));
                     }
-                    Shapes.Box(g, p + new Vector3(0, 4f, 10f), new Vector3(5f, 7f, 0.2f), new Color(0.08f, 0.08f, 0.1f), false);
+                    Shapes.SBox(g, p + new Vector3(0, 4f, 10f), new Vector3(5f, 7f, 0.2f), Surf.Cloth, new Color(0.1f, 0.1f, 0.12f), false, null, 1f);
                     Shapes.Ball(g, p + new Vector3(0, 4.5f, 9.85f), new Vector3(2.6f, 1.3f, 0.1f), new Color(0.85f, 0.1f, 0.1f), false);
                     continue;
                 }
@@ -851,14 +915,15 @@ namespace Naruthur
                     float a = (i * 120f + R(-20, 20)) * Mathf.Deg2Rad;
                     Vector3 tp = p + new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)) * 8f;
                     tp.y = w.Ground(tp.x, tp.z);
-                    Roof(g, tp, 4f, 5f, 3f, Pick(tentCols), a * Mathf.Rad2Deg, true);
+                    Shapes.Solid(MeshGen.Prism(new Vector3(4f, 3f, 5f), 1.5f), g, tp, Mats.Textured(Surf.Cloth, Pick(tentCols)), true, Quaternion.Euler(0, a * Mathf.Rad2Deg, 0));
                 }
                 for (int i = 0; i < 4; i++)
                 {
                     Vector3 cp = p + new Vector3(R(-10, 10), 0, R(-10, 10));
                     if ((cp - p).Flat().magnitude < 3f) continue;
                     cp.y = w.Ground(cp.x, cp.z);
-                    Shapes.Box(g, cp + Vector3.up * 0.5f, Vector3.one * R(0.8f, 1.2f), Wood, true, Quaternion.Euler(0, R(0, 90), 0));
+                    float s = R(0.8f, 1.2f);
+                    Shapes.SBox(g, cp + Vector3.up * s / 2f, Vector3.one * s, Surf.Wood, WoodTint, true, Quaternion.Euler(0, R(0, 90), 0), 1f);
                 }
             }
         }
@@ -881,23 +946,23 @@ namespace Naruthur
                 placedTrees++;
             }
 
-            var rockCols = new[] { Rock, new Color(0.45f, 0.43f, 0.4f), new Color(0.55f, 0.52f, 0.48f) };
+            var rockCols = new[] { RockTint, new Color(0.62f, 0.6f, 0.56f), new Color(0.75f, 0.72f, 0.66f) };
             for (int i = 0; i < 260; i++)
             {
                 float x = R(20, S - 20), z = R(20, S - 20);
                 if (!Free(w, x, z, 4f)) continue;
-                float s = R(1.2f, 4.5f);
-                var col = DesertMask(x, z) > 0.4f ? new Color(0.72f, 0.58f, 0.4f) : Pick(rockCols);
-                Shapes.Make(PrimitiveType.Sphere, rocks, new Vector3(x, w.Ground(x, z), z), new Vector3(s * R(0.9f, 1.4f), s * R(0.5f, 0.9f), s), col, true, Quaternion.Euler(R(0, 30), R(0, 360), 0));
+                float s = R(0.8f, 3f);
+                var col = DesertMask(x, z) > 0.4f ? new Color(0.85f, 0.7f, 0.5f) : Pick(rockCols);
+                Shapes.SBlob(rocks, new Vector3(x, w.Ground(x, z) + s * 0.1f, z), new Vector3(s * R(0.9f, 1.4f), s * R(0.5f, 0.9f), s), rng.Next(6), 0.32f, Surf.Rock, col, true, Quaternion.Euler(R(0, 20), R(0, 360), 0));
             }
 
-            var bushCols = new[] { new Color(0.25f, 0.48f, 0.18f), new Color(0.3f, 0.52f, 0.2f), new Color(0.2f, 0.4f, 0.15f) };
+            var bushCols = new[] { new Color(0.4f, 0.62f, 0.3f), new Color(0.46f, 0.66f, 0.32f), new Color(0.34f, 0.55f, 0.26f) };
             for (int i = 0; i < 500; i++)
             {
                 float x = R(20, S - 20), z = R(20, S - 20);
                 if (!Free(w, x, z, 2f) || DesertMask(x, z) > 0.3f) continue;
-                float s = R(0.8f, 2f);
-                Shapes.Ball(trees, new Vector3(x, w.Ground(x, z) + s * 0.2f, z), new Vector3(s * 1.4f, s, s * 1.4f), Pick(bushCols));
+                float s = R(0.5f, 1.1f);
+                Shapes.SBlob(trees, new Vector3(x, w.Ground(x, z) + s * 0.25f, z), new Vector3(s * 1.4f, s, s * 1.4f), rng.Next(6), 0.25f, Surf.Leaves, Pick(bushCols));
             }
         }
 

@@ -20,6 +20,8 @@ namespace Naruthur
             GameManager.Instance = null;
             Fighter.All.Clear();
             Mats.Clear();
+            Tex.Clear();
+            MeshGen.Clear();
         }
     }
 

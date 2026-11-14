@@ -135,11 +135,12 @@ namespace Naruthur
         }
     }
 
-    /// <summary>Builds a stylised character from primitives, including per-character hair and gear.</summary>
+    /// <summary>Builds a smooth, rounded character from capsules/spheres/cones with per-character hair and gear.</summary>
     public static class NinjaBuilder
     {
-        static readonly Color Metal = new Color(0.75f, 0.77f, 0.8f);
+        static readonly Color Metal = new Color(0.78f, 0.8f, 0.84f);
         static readonly Color Black = new Color(0.05f, 0.05f, 0.06f);
+        static readonly Color EyeWhite = new Color(0.97f, 0.97f, 0.95f);
 
         public static NinjaAnimator Build(Transform root, CharacterDef d)
         {
@@ -148,32 +149,44 @@ namespace Naruthur
             var hips = Pivot("Hips", visual, new Vector3(0, 0.95f, 0));
             var torso = Pivot("Torso", hips, Vector3.zero);
             var head = Pivot("Head", torso, new Vector3(0, 0.66f, 0));
-            var armR = Pivot("ArmR", torso, new Vector3(0.36f, 0.58f, 0));
-            var armL = Pivot("ArmL", torso, new Vector3(-0.36f, 0.58f, 0));
-            var legR = Pivot("LegR", hips, new Vector3(0.14f, -0.05f, 0));
-            var legL = Pivot("LegL", hips, new Vector3(-0.14f, -0.05f, 0));
+            var armR = Pivot("ArmR", torso, new Vector3(0.34f, 0.56f, 0));
+            var armL = Pivot("ArmL", torso, new Vector3(-0.34f, 0.56f, 0));
+            var legR = Pivot("LegR", hips, new Vector3(0.13f, -0.05f, 0));
+            var legL = Pivot("LegL", hips, new Vector3(-0.13f, -0.05f, 0));
 
             Color sleeve = d.sleeve.a > 0f ? d.sleeve : d.outfit;
 
-            B(torso, new Vector3(0, 0.32f, 0), new Vector3(0.56f, 0.62f, 0.32f), d.outfit);
-            B(hips, new Vector3(0, -0.02f, 0), new Vector3(0.5f, 0.18f, 0.3f), d.outfit2);
-            B(torso, new Vector3(0, 0.66f, 0), new Vector3(0.16f, 0.12f, 0.16f), d.skin);
-            B(head, new Vector3(0, 0.22f, 0), new Vector3(0.44f, 0.44f, 0.42f), d.skin);
-            B(head, new Vector3(0.1f, 0.24f, 0.212f), new Vector3(0.07f, 0.08f, 0.02f), d.eyes);
-            B(head, new Vector3(-0.1f, 0.24f, 0.212f), new Vector3(0.07f, 0.08f, 0.02f), d.eyes);
+            // Body
+            Cap(torso, new Vector3(0, 0.32f, 0), new Vector3(0.52f, 0.36f, 0.34f), d.outfit, 0.2f);
+            Sph(torso, new Vector3(0, 0.52f, 0), new Vector3(0.62f, 0.2f, 0.34f), d.outfit);
+            Sph(hips, new Vector3(0, -0.02f, 0), new Vector3(0.46f, 0.28f, 0.32f), d.outfit2);
+            Cap(torso, new Vector3(0, 0.64f, 0), new Vector3(0.14f, 0.08f, 0.14f), d.skin);
+
+            // Head and face
+            Sph(head, new Vector3(0, 0.22f, 0), new Vector3(0.46f, 0.48f, 0.44f), d.skin, 0.3f);
+            foreach (float sx in new[] { -1f, 1f })
+            {
+                Sph(head, new Vector3(sx * 0.095f, 0.235f, 0.2f), new Vector3(0.11f, 0.09f, 0.05f), EyeWhite, 0.6f);
+                Sph(head, new Vector3(sx * 0.095f, 0.232f, 0.222f), new Vector3(0.06f, 0.075f, 0.02f), d.eyes, 0.8f);
+                Sph(head, new Vector3(sx * 0.225f, 0.22f, 0f), new Vector3(0.05f, 0.1f, 0.07f), d.skin);
+            }
+            Sph(head, new Vector3(0, 0.17f, 0.225f), new Vector3(0.04f, 0.05f, 0.04f), d.skin * 0.95f);
+            B(head, new Vector3(0, 0.1f, 0.205f), new Vector3(0.08f, 0.012f, 0.01f), d.skin * 0.6f);
 
             foreach (var arm in new[] { armR, armL })
             {
-                B(arm, new Vector3(0, -0.17f, 0), new Vector3(0.17f, 0.38f, 0.17f), sleeve);
-                B(arm, new Vector3(0, -0.46f, 0), new Vector3(0.15f, 0.24f, 0.15f), d.skin);
-                B(arm, new Vector3(0, -0.63f, 0), new Vector3(0.16f, 0.13f, 0.16f), d.skin);
+                Sph(arm, Vector3.zero, new Vector3(0.2f, 0.2f, 0.2f), sleeve);
+                Cap(arm, new Vector3(0, -0.19f, 0), new Vector3(0.16f, 0.21f, 0.16f), sleeve);
+                Cap(arm, new Vector3(0, -0.45f, 0), new Vector3(0.14f, 0.17f, 0.14f), d.skin, 0.3f);
+                Sph(arm, new Vector3(0, -0.64f, 0.01f), new Vector3(0.14f, 0.15f, 0.12f), d.skin, 0.3f);
             }
             var handR = Pivot("HandR", armR, new Vector3(0, -0.72f, 0.05f));
 
             foreach (var leg in new[] { legR, legL })
             {
-                B(leg, new Vector3(0, -0.42f, 0), new Vector3(0.21f, 0.84f, 0.22f), d.outfit2);
-                B(leg, new Vector3(0, -0.87f, 0.05f), new Vector3(0.2f, 0.08f, 0.3f), d.shoes);
+                Cap(leg, new Vector3(0, -0.24f, 0), new Vector3(0.21f, 0.27f, 0.21f), d.outfit2);
+                Cap(leg, new Vector3(0, -0.62f, 0), new Vector3(0.18f, 0.24f, 0.18f), d.outfit2);
+                Sph(leg, new Vector3(0, -0.86f, 0.05f), new Vector3(0.18f, 0.12f, 0.3f), d.shoes, 0.3f);
             }
 
             Accessories(d, torso, head, hips, legR, legL);
@@ -188,139 +201,150 @@ namespace Naruthur
             switch (d.id)
             {
                 case "naruto":
-                    B(torso, new Vector3(0, 0.55f, 0), new Vector3(0.58f, 0.16f, 0.34f), Black);
-                    Cap(head, d.hair);
+                    Sph(torso, new Vector3(0, 0.56f, 0), new Vector3(0.64f, 0.2f, 0.37f), Black);
+                    B(torso, new Vector3(0, 0.33f, 0.172f), new Vector3(0.04f, 0.5f, 0.02f), new Color(0.9f, 0.9f, 0.9f));
+                    HairCap(head, d.hair);
                     for (int i = 0; i < 10; i++)
                     {
                         float a = i * 36f * Mathf.Deg2Rad;
-                        Spike(head, d.hair, new Vector3(0, 0.42f, -0.02f), new Vector3(Mathf.Cos(a) * 0.9f, 0.75f, Mathf.Sin(a) * 0.9f), 0.3f, 0.13f);
+                        Spike(head, d.hair, new Vector3(Mathf.Cos(a) * 0.1f, 0.4f, Mathf.Sin(a) * 0.1f - 0.02f), new Vector3(Mathf.Cos(a) * 0.9f, 0.75f, Mathf.Sin(a) * 0.9f), 0.3f, 0.15f);
                     }
-                    Spike(head, d.hair, new Vector3(0, 0.44f, 0), new Vector3(0.2f, 1f, -0.3f), 0.3f, 0.14f);
+                    Spike(head, d.hair, new Vector3(0, 0.44f, 0), new Vector3(0.2f, 1f, -0.3f), 0.32f, 0.16f);
                     for (int i = 0; i < 3; i++)
                     {
-                        float y = 0.12f + i * 0.035f;
-                        B(head, new Vector3(0.15f, y, 0.212f), new Vector3(0.09f, 0.012f, 0.01f), Black);
-                        B(head, new Vector3(-0.15f, y, 0.212f), new Vector3(0.09f, 0.012f, 0.01f), Black);
+                        float y = 0.14f + i * 0.03f;
+                        B(head, new Vector3(0.14f, y, 0.185f), new Vector3(0.08f, 0.01f, 0.01f), Black, Quaternion.Euler(0, -35, 0));
+                        B(head, new Vector3(-0.14f, y, 0.185f), new Vector3(0.08f, 0.01f, 0.01f), Black, Quaternion.Euler(0, 35, 0));
                     }
                     Band(head, d.band);
                     break;
 
                 case "sasuke":
-                    Cap(head, d.hair);
+                    HairCap(head, d.hair);
                     for (int i = 0; i < 6; i++)
-                        Spike(head, d.hair, new Vector3(0, 0.36f, -0.1f), new Vector3(Mathf.Lerp(-0.7f, 0.7f, i / 5f), 0.55f, -1f), 0.34f, 0.14f);
-                    B(head, new Vector3(0.2f, 0.2f, 0.17f), new Vector3(0.06f, 0.26f, 0.08f), d.hair);
-                    B(head, new Vector3(-0.2f, 0.2f, 0.17f), new Vector3(0.06f, 0.26f, 0.08f), d.hair);
+                        Spike(head, d.hair, new Vector3(Mathf.Lerp(-0.12f, 0.12f, i / 5f), 0.36f, -0.12f), new Vector3(Mathf.Lerp(-0.7f, 0.7f, i / 5f), 0.55f, -1f), 0.36f, 0.16f);
+                    Sph(head, new Vector3(0.2f, 0.18f, 0.12f), new Vector3(0.07f, 0.3f, 0.12f), d.hair);
+                    Sph(head, new Vector3(-0.2f, 0.18f, 0.12f), new Vector3(0.07f, 0.3f, 0.12f), d.hair);
+                    Sph(torso, new Vector3(0, 0.6f, -0.12f), new Vector3(0.5f, 0.22f, 0.18f), d.outfit);
                     Band(head, d.band);
                     break;
 
                 case "sakura":
-                    Cap(head, d.hair);
-                    B(head, new Vector3(0, 0.16f, -0.17f), new Vector3(0.48f, 0.44f, 0.14f), d.hair);
-                    B(head, new Vector3(0.21f, 0.2f, 0.08f), new Vector3(0.06f, 0.3f, 0.22f), d.hair);
-                    B(head, new Vector3(-0.21f, 0.2f, 0.08f), new Vector3(0.06f, 0.3f, 0.22f), d.hair);
+                    HairCap(head, d.hair);
+                    Sph(head, new Vector3(0, 0.16f, -0.12f), new Vector3(0.5f, 0.5f, 0.26f), d.hair);
+                    Sph(head, new Vector3(0.2f, 0.18f, 0.08f), new Vector3(0.08f, 0.32f, 0.2f), d.hair);
+                    Sph(head, new Vector3(-0.2f, 0.18f, 0.08f), new Vector3(0.08f, 0.32f, 0.2f), d.hair);
                     Band(head, d.band, 0.38f);
                     break;
 
                 case "kakashi":
-                    B(torso, new Vector3(0, 0.33f, 0), new Vector3(0.6f, 0.5f, 0.36f), new Color(0.35f, 0.42f, 0.25f));
-                    B(torso, new Vector3(0.15f, 0.36f, 0.19f), new Vector3(0.12f, 0.14f, 0.04f), new Color(0.3f, 0.36f, 0.22f));
-                    B(torso, new Vector3(-0.15f, 0.36f, 0.19f), new Vector3(0.12f, 0.14f, 0.04f), new Color(0.3f, 0.36f, 0.22f));
-                    Cap(head, d.hair);
+                    Sph(torso, new Vector3(0, 0.33f, 0), new Vector3(0.6f, 0.62f, 0.42f), new Color(0.38f, 0.46f, 0.28f));
+                    foreach (float sx in new[] { -0.14f, 0.14f })
+                        B(torso, new Vector3(sx, 0.36f, 0.2f), new Vector3(0.12f, 0.14f, 0.05f), new Color(0.32f, 0.39f, 0.24f));
+                    HairCap(head, d.hair);
                     Vector3[] dirs = { new Vector3(-0.5f, 1, -0.2f), new Vector3(-0.2f, 1, 0), new Vector3(-0.8f, 0.8f, -0.3f), new Vector3(0, 1, -0.4f), new Vector3(-0.4f, 0.9f, 0.25f), new Vector3(0.2f, 1f, -0.1f) };
-                    foreach (var dir in dirs) Spike(head, d.hair, new Vector3(0, 0.42f, -0.02f), dir, 0.42f, 0.16f);
-                    B(head, new Vector3(0, 0.1f, 0.005f), new Vector3(0.452f, 0.2f, 0.432f), d.outfit);
-                    Band(head, d.band, 0.32f, 12f);
-                    B(head, new Vector3(-0.1f, 0.25f, 0.215f), new Vector3(0.13f, 0.11f, 0.02f), d.band);
+                    foreach (var dir in dirs) Spike(head, d.hair, new Vector3(0, 0.38f, -0.02f), dir, 0.44f, 0.2f);
+                    Sph(head, new Vector3(0, 0.11f, 0.01f), new Vector3(0.48f, 0.3f, 0.46f), d.outfit);
+                    Band(head, d.band, 0.33f, 12f);
+                    Sph(head, new Vector3(-0.095f, 0.24f, 0.21f), new Vector3(0.13f, 0.11f, 0.05f), d.band);
                     break;
 
                 case "lee":
-                    B(head, new Vector3(0, 0.4f, 0), new Vector3(0.48f, 0.16f, 0.48f), d.hair);
-                    B(head, new Vector3(0, 0.27f, -0.05f), new Vector3(0.48f, 0.32f, 0.4f), d.hair);
-                    B(head, new Vector3(0.1f, 0.31f, 0.213f), new Vector3(0.15f, 0.055f, 0.02f), Black);
-                    B(head, new Vector3(-0.1f, 0.31f, 0.213f), new Vector3(0.15f, 0.055f, 0.02f), Black);
-                    B(hips, new Vector3(0, 0.05f, 0), new Vector3(0.53f, 0.1f, 0.32f), d.band);
-                    B(legR, new Vector3(0, -0.68f, 0), new Vector3(0.25f, 0.26f, 0.26f), d.shoes);
-                    B(legL, new Vector3(0, -0.68f, 0), new Vector3(0.25f, 0.26f, 0.26f), d.shoes);
+                    Sph(head, new Vector3(0, 0.34f, -0.02f), new Vector3(0.52f, 0.4f, 0.5f), d.hair, 0.7f);
+                    Sph(head, new Vector3(0, 0.22f, -0.08f), new Vector3(0.5f, 0.4f, 0.38f), d.hair, 0.7f);
+                    B(head, new Vector3(0.095f, 0.3f, 0.205f), new Vector3(0.14f, 0.05f, 0.03f), Black);
+                    B(head, new Vector3(-0.095f, 0.3f, 0.205f), new Vector3(0.14f, 0.05f, 0.03f), Black);
+                    Ring(hips, new Vector3(0, 0.06f, 0), 0.26f, 0.08f, d.band);
+                    Cap(legR, new Vector3(0, -0.66f, 0), new Vector3(0.22f, 0.16f, 0.22f), d.shoes);
+                    Cap(legL, new Vector3(0, -0.66f, 0), new Vector3(0.22f, 0.16f, 0.22f), d.shoes);
                     break;
 
                 case "gaara":
-                    Cap(head, d.hair);
+                    HairCap(head, d.hair);
                     for (int i = 0; i < 8; i++)
                     {
                         float a = i * 45f * Mathf.Deg2Rad;
-                        Spike(head, d.hair, new Vector3(0, 0.4f, -0.02f), new Vector3(Mathf.Cos(a), 0.9f, Mathf.Sin(a)), 0.2f, 0.12f);
+                        Spike(head, d.hair, new Vector3(Mathf.Cos(a) * 0.1f, 0.4f, Mathf.Sin(a) * 0.1f), new Vector3(Mathf.Cos(a), 0.9f, Mathf.Sin(a)), 0.2f, 0.14f);
                     }
-                    B(head, new Vector3(0.1f, 0.24f, 0.211f), new Vector3(0.11f, 0.11f, 0.01f), Black);
-                    B(head, new Vector3(-0.1f, 0.24f, 0.211f), new Vector3(0.11f, 0.11f, 0.01f), Black);
-                    B(head, new Vector3(0.1f, 0.24f, 0.214f), new Vector3(0.05f, 0.05f, 0.01f), d.eyes);
-                    B(head, new Vector3(-0.1f, 0.24f, 0.214f), new Vector3(0.05f, 0.05f, 0.01f), d.eyes);
-                    B(head, new Vector3(0.12f, 0.35f, 0.213f), new Vector3(0.07f, 0.07f, 0.01f), new Color(0.8f, 0.1f, 0.1f));
-                    var gourd = new Color(0.78f, 0.62f, 0.42f);
-                    Shapes.Ball(torso, new Vector3(0, 0.22f, -0.34f), new Vector3(0.48f, 0.5f, 0.42f), gourd);
-                    Shapes.Ball(torso, new Vector3(0, 0.6f, -0.32f), new Vector3(0.3f, 0.3f, 0.28f), gourd);
-                    B(torso, new Vector3(0, 0.35f, 0), new Vector3(0.58f, 0.07f, 0.34f), new Color(0.6f, 0.5f, 0.35f), Quaternion.Euler(0, 0, 40));
+                    Sph(head, new Vector3(0.095f, 0.235f, 0.196f), new Vector3(0.14f, 0.12f, 0.05f), Black);
+                    Sph(head, new Vector3(-0.095f, 0.235f, 0.196f), new Vector3(0.14f, 0.12f, 0.05f), Black);
+                    B(head, new Vector3(0.11f, 0.34f, 0.19f), new Vector3(0.06f, 0.06f, 0.02f), new Color(0.8f, 0.1f, 0.1f), Quaternion.Euler(-25, 0, 0));
+                    var gourd = new Color(0.82f, 0.66f, 0.45f);
+                    Sph(torso, new Vector3(0, 0.22f, -0.34f), new Vector3(0.5f, 0.52f, 0.44f), gourd, 0.3f);
+                    Sph(torso, new Vector3(0, 0.6f, -0.32f), new Vector3(0.3f, 0.3f, 0.28f), gourd, 0.3f);
+                    B(torso, new Vector3(0, 0.35f, 0), new Vector3(0.6f, 0.07f, 0.38f), new Color(0.6f, 0.5f, 0.35f), Quaternion.Euler(0, 0, 40));
                     break;
 
                 case "itachi":
-                    B(torso, new Vector3(0, 0.3f, 0), new Vector3(0.62f, 0.7f, 0.38f), d.outfit);
-                    B(torso, new Vector3(0, 0.62f, 0), new Vector3(0.52f, 0.2f, 0.42f), d.outfit);
-                    B(hips, new Vector3(0, -0.32f, 0), new Vector3(0.6f, 0.62f, 0.37f), d.outfit);
+                    Cap(torso, new Vector3(0, 0.3f, 0), new Vector3(0.62f, 0.42f, 0.4f), d.outfit);
+                    Sph(torso, new Vector3(0, 0.62f, 0), new Vector3(0.48f, 0.24f, 0.42f), d.outfit);
+                    Shapes.Solid(MeshGen.Cylinder(0.28f, 0.68f, 1.2f, 16, 1f), hips, new Vector3(0, 0.05f, 0), Mats.Get(d.outfit, 0.2f), false, Quaternion.Euler(180, 0, 0));
                     var cloud = new Color(0.85f, 0.08f, 0.08f);
-                    Shapes.Ball(torso, new Vector3(0.14f, 0.3f, 0.19f), new Vector3(0.2f, 0.11f, 0.02f), cloud);
-                    Shapes.Ball(torso, new Vector3(-0.12f, 0.12f, -0.19f), new Vector3(0.22f, 0.12f, 0.02f), cloud);
-                    Shapes.Ball(hips, new Vector3(-0.15f, -0.35f, 0.186f), new Vector3(0.2f, 0.11f, 0.02f), cloud);
-                    Shapes.Ball(hips, new Vector3(0.12f, -0.4f, -0.186f), new Vector3(0.2f, 0.11f, 0.02f), cloud);
-                    Cap(head, d.hair);
-                    B(head, new Vector3(0, 0.3f, -0.17f), new Vector3(0.48f, 0.3f, 0.12f), d.hair);
-                    B(head, new Vector3(0.21f, 0.18f, 0.12f), new Vector3(0.05f, 0.34f, 0.12f), d.hair);
-                    B(head, new Vector3(-0.21f, 0.18f, 0.12f), new Vector3(0.05f, 0.34f, 0.12f), d.hair);
-                    B(head, new Vector3(0, 0.12f, -0.26f), new Vector3(0.08f, 0.28f, 0.08f), d.hair);
+                    Sph(torso, new Vector3(0.14f, 0.3f, 0.2f), new Vector3(0.2f, 0.11f, 0.03f), cloud);
+                    Sph(torso, new Vector3(-0.12f, 0.12f, -0.2f), new Vector3(0.22f, 0.12f, 0.03f), cloud);
+                    Sph(hips, new Vector3(-0.15f, -0.38f, 0.3f), new Vector3(0.2f, 0.11f, 0.03f), cloud, 0.2f, Quaternion.Euler(-10, 0, 0));
+                    Sph(hips, new Vector3(0.12f, -0.45f, -0.31f), new Vector3(0.2f, 0.11f, 0.03f), cloud, 0.2f, Quaternion.Euler(10, 0, 0));
+                    HairCap(head, d.hair);
+                    Sph(head, new Vector3(0, 0.26f, -0.12f), new Vector3(0.5f, 0.42f, 0.26f), d.hair);
+                    Sph(head, new Vector3(0.2f, 0.16f, 0.1f), new Vector3(0.06f, 0.36f, 0.12f), d.hair);
+                    Sph(head, new Vector3(-0.2f, 0.16f, 0.1f), new Vector3(0.06f, 0.36f, 0.12f), d.hair);
+                    Cap(head, new Vector3(0, 0.1f, -0.25f), new Vector3(0.08f, 0.14f, 0.08f), d.hair);
                     Band(head, new Color(0.15f, 0.15f, 0.2f));
-                    B(head, new Vector3(0, 0.33f, 0.237f), new Vector3(0.2f, 0.012f, 0.01f), Black);
+                    B(head, new Vector3(0, 0.33f, 0.246f), new Vector3(0.18f, 0.012f, 0.01f), Black);
                     break;
 
                 case "zabuza":
-                    B(torso, new Vector3(0, 0.32f, 0.001f), new Vector3(0.58f, 0.07f, 0.345f), new Color(0.3f, 0.25f, 0.2f), Quaternion.Euler(0, 0, 35));
-                    B(torso, new Vector3(0, 0.32f, 0.002f), new Vector3(0.58f, 0.07f, 0.345f), new Color(0.3f, 0.25f, 0.2f), Quaternion.Euler(0, 0, -35));
-                    Cap(head, d.hair);
-                    B(head, new Vector3(0, 0.1f, 0.005f), new Vector3(0.452f, 0.2f, 0.432f), new Color(0.88f, 0.88f, 0.84f));
+                    B(torso, new Vector3(0, 0.32f, 0.01f), new Vector3(0.6f, 0.07f, 0.38f), new Color(0.3f, 0.25f, 0.2f), Quaternion.Euler(0, 0, 35));
+                    B(torso, new Vector3(0, 0.32f, 0.012f), new Vector3(0.6f, 0.07f, 0.38f), new Color(0.3f, 0.25f, 0.2f), Quaternion.Euler(0, 0, -35));
+                    HairCap(head, d.hair);
+                    Sph(head, new Vector3(0, 0.11f, 0.01f), new Vector3(0.48f, 0.3f, 0.46f), new Color(0.9f, 0.9f, 0.86f));
                     Band(head, d.band);
                     var bladeRot = Quaternion.Euler(0, 0, 25);
-                    Vector3 bc = new Vector3(0.1f, 0.3f, -0.26f);
-                    B(torso, bc, new Vector3(0.5f, 1.7f, 0.05f), new Color(0.72f, 0.74f, 0.78f), bladeRot);
-                    B(torso, bc + bladeRot * new Vector3(0, 1.1f, 0), new Vector3(0.08f, 0.5f, 0.08f), new Color(0.35f, 0.22f, 0.12f), bladeRot);
+                    Vector3 bc = new Vector3(0.1f, 0.3f, -0.28f);
+                    Shapes.Make(PrimitiveType.Cube, torso, bc, new Vector3(0.5f, 1.7f, 0.04f), new Color(0.75f, 0.77f, 0.8f), false, bladeRot, 0.85f);
+                    Cap(torso, bc + bladeRot * new Vector3(0, 1.1f, 0), new Vector3(0.08f, 0.26f, 0.08f), new Color(0.35f, 0.22f, 0.12f), 0.2f, bladeRot);
                     break;
 
                 case "rogue":
-                    Cap(head, d.hair);
-                    B(head, new Vector3(0, 0.1f, 0.005f), new Vector3(0.452f, 0.2f, 0.432f), d.outfit2 * 0.8f);
+                    HairCap(head, d.hair);
+                    Sph(head, new Vector3(0, 0.11f, 0.01f), new Vector3(0.48f, 0.3f, 0.46f), d.outfit2 * 0.8f);
                     Band(head, d.band);
-                    B(torso, new Vector3(0, 0.33f, 0), new Vector3(0.6f, 0.46f, 0.36f), d.outfit * 0.8f);
+                    Sph(torso, new Vector3(0, 0.33f, 0), new Vector3(0.6f, 0.6f, 0.42f), d.outfit * 0.8f);
                     break;
 
                 default: // villager
-                    Cap(head, d.hair);
+                    HairCap(head, d.hair);
                     if (d.hair.r > 0.35f)
-                        B(head, new Vector3(0, 0.5f, 0), new Vector3(0.75f, 0.06f, 0.75f), new Color(0.85f, 0.75f, 0.45f));
+                        Shapes.Solid(MeshGen.Cone(0.42f, 0.22f, 16, 1f), head, new Vector3(0, 0.42f, 0), Mats.Textured(Surf.Roof, new Color(0.9f, 0.8f, 0.5f)), false);
                     break;
             }
         }
 
-        static void Cap(Transform head, Color c) => B(head, new Vector3(0, 0.4f, -0.02f), new Vector3(0.47f, 0.14f, 0.47f), c);
+        static void HairCap(Transform head, Color c) => Sph(head, new Vector3(0, 0.32f, -0.03f), new Vector3(0.5f, 0.38f, 0.5f), c, 0.35f);
 
         static void Spike(Transform head, Color c, Vector3 basePos, Vector3 dir, float len, float w)
         {
             dir.Normalize();
-            B(head, basePos + dir * len * 0.5f, new Vector3(w, len, w), c, Quaternion.FromToRotation(Vector3.up, dir));
+            var go = Shapes.MeshObj(Shapes.Cone, head, basePos, new Vector3(w * 1.4f, len, w * 1.4f), c, false, Quaternion.FromToRotation(Vector3.up, dir));
+            go.GetComponent<Renderer>().sharedMaterial = Mats.Get(c, 0.35f);
         }
+
+        static void Ring(Transform p, Vector3 pos, float radius, float height, Color c, float tilt = 0f)
+            => Shapes.Make(PrimitiveType.Cylinder, p, pos, new Vector3(radius * 2f, height / 2f, radius * 2f), c, false, Quaternion.Euler(0, 0, tilt));
 
         static void Band(Transform head, Color cloth, float y = 0.33f, float tilt = 0f)
         {
             var rot = Quaternion.Euler(0, 0, tilt);
-            B(head, new Vector3(0, y, 0), new Vector3(0.46f, 0.08f, 0.44f), cloth, rot);
-            B(head, rot * new Vector3(0, 0, 0.226f) + new Vector3(0, y, 0), new Vector3(0.22f, 0.085f, 0.02f), Metal, rot);
+            Ring(head, new Vector3(0, y, -0.01f), 0.245f, 0.075f, cloth, tilt);
+            Shapes.Make(PrimitiveType.Cube, head, rot * new Vector3(0, 0, 0.235f) + new Vector3(0, y, 0), new Vector3(0.2f, 0.08f, 0.025f), Metal, false, rot, 0.85f);
         }
+
+        static GameObject Sph(Transform p, Vector3 pos, Vector3 size, Color c, float smooth = 0.2f, Quaternion? rot = null)
+            => Shapes.Make(PrimitiveType.Sphere, p, pos, size, c, false, rot, smooth);
+
+        /// <summary>Capsule whose scale is (diameterX, halfHeight, diameterZ) like Unity's primitive.</summary>
+        static GameObject Cap(Transform p, Vector3 pos, Vector3 scale, Color c, float smooth = 0.2f, Quaternion? rot = null)
+            => Shapes.Make(PrimitiveType.Capsule, p, pos, scale, c, false, rot, smooth);
 
         static GameObject B(Transform p, Vector3 pos, Vector3 size, Color c, Quaternion? rot = null)
             => Shapes.Box(p, pos, size, c, false, rot);

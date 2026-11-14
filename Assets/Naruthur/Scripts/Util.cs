@@ -52,6 +52,19 @@ namespace Naruthur
             return m;
         }
 
+        /// <summary>Material using a generated detail texture tinted by colour.</summary>
+        public static Material Textured(Surf s, Color tint, float smooth = 0.1f)
+        {
+            string key = "S" + s + "_" + ColorUtility.ToHtmlStringRGB(tint) + "_" + smooth.ToString("0.00");
+            if (cache.TryGetValue(key, out var m) && m != null) return m;
+            m = Create(tint, smooth, 0f);
+            var tex = Tex.Get(s);
+            if (m.HasProperty("_BaseMap")) m.SetTexture("_BaseMap", tex);
+            m.mainTexture = tex;
+            cache[key] = m;
+            return m;
+        }
+
         public static Material Transparent(Color c, float emission = 0f, float smooth = 0.6f)
         {
             string key = "T" + ColorUtility.ToHtmlStringRGBA(c) + "_" + emission.ToString("0.0") + "_" + smooth.ToString("0.00");
@@ -135,6 +148,50 @@ namespace Naruthur
             }
             return go;
         }
+
+        /// <summary>Places a procedural mesh with the given material. Box-like meshes get a BoxCollider, others a convex hull.</summary>
+        public static GameObject Solid(Mesh mesh, Transform parent, Vector3 pos, Material mat, bool collider = true,
+            Quaternion? rot = null, Vector3? scale = null, bool boxCollider = false)
+        {
+            var go = new GameObject(mesh.name);
+            var t = go.transform;
+            t.SetParent(parent, false);
+            t.localPosition = pos;
+            t.localRotation = rot ?? Quaternion.identity;
+            t.localScale = scale ?? Vector3.one;
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            go.AddComponent<MeshRenderer>().sharedMaterial = mat;
+            if (collider)
+            {
+                if (boxCollider) go.AddComponent<BoxCollider>();
+                else
+                {
+                    var mc = go.AddComponent<MeshCollider>();
+                    mc.sharedMesh = mesh;
+                    mc.convex = true;
+                }
+            }
+            return go;
+        }
+
+        /// <summary>Textured box with world-scaled UVs (texture repeats every <paramref name="uv"/> metres).</summary>
+        public static GameObject SBox(Transform p, Vector3 pos, Vector3 size, Surf s, Color tint, bool col = true, Quaternion? rot = null, float uv = 2f)
+            => Solid(MeshGen.Box(size, uv), p, pos, Mats.Textured(s, tint), col, rot, null, true);
+
+        public static GameObject SCyl(Transform p, Vector3 basePos, float r, float h, Surf s, Color tint, bool col = true, float topScale = 1f, float uv = 2f)
+            => Solid(MeshGen.Cylinder(r, h, topScale, 20, uv), p, basePos, Mats.Textured(s, tint), col);
+
+        public static GameObject SDome(Transform p, Vector3 basePos, float r, float hScale, Surf s, Color tint, bool col = true)
+            => Solid(MeshGen.Dome(r, hScale), p, basePos, Mats.Textured(s, tint, 0.15f), col);
+
+        public static GameObject SCone(Transform p, Vector3 basePos, float r, float h, Surf s, Color tint, bool col = false)
+            => Solid(MeshGen.Cone(r, h), p, basePos, Mats.Textured(s, tint), col);
+
+        public static GameObject SRoof(Transform p, Vector3 basePos, float across, float along, float h, Color tint, float yaw = 0f, bool col = true)
+            => Solid(MeshGen.Prism(new Vector3(across, h, along), 2f), p, basePos, Mats.Textured(Surf.Roof, tint, 0.25f), col, Quaternion.Euler(0, yaw, 0));
+
+        public static GameObject SBlob(Transform p, Vector3 pos, Vector3 scale, int variant, float lump, Surf s, Color tint, bool col = false, Quaternion? rot = null)
+            => Solid(MeshGen.Blob(variant, lump), p, pos, Mats.Textured(s, tint), col, rot, scale);
 
         public static void NoShadow(GameObject go)
         {
