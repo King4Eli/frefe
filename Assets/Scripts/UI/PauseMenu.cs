@@ -1,3 +1,4 @@
+using Frefe.City;
 using StarterAssets;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -9,8 +10,8 @@ public class PauseMenu : MonoBehaviour
 {
     public static bool IsOpen { get; private set; }
 
-    enum Tab { Character, Controls, Game }
-    static readonly string[] TabNames = { "CHARACTER", "CONTROLS", "GAME" };
+    enum Tab { Map, Character, Controls, Game }
+    static readonly string[] TabNames = { "MAP", "CHARACTER", "CONTROLS", "GAME" };
     static readonly string[] GameItems = { "Resume", "Respawn", "Quit Game" };
 
     // Left column of the Controls tab. Entries starting with "#" are section headings.
@@ -63,7 +64,9 @@ public class PauseMenu : MonoBehaviour
     Health _health;
     Stamina _stamina;
 
-    Texture2D _white;
+    Texture2D _white, _arrow;
+    Vector2 _mapCenter;
+    float _mapZoom = 3f;
     GUIStyle _title, _heading, _text, _paragraph, _textRight, _small, _centered, _compact, _compactRight;
 
     // Character tab rows: the character picker, one row per stat, then reset.
@@ -86,6 +89,8 @@ public class PauseMenu : MonoBehaviour
         _switcher = GetComponent<CharacterSwitcher>();
         _health = GetComponent<Health>();
         _stamina = GetComponent<Stamina>();
+        // Testing aid: `frefe.exe -pausemap` opens the menu on the map at startup.
+        if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-pausemap") >= 0) Open();
     }
 
     void OnDestroy()
@@ -108,6 +113,7 @@ public class PauseMenu : MonoBehaviour
         }
         if (!IsOpen) return;
 
+        if (_tab == Tab.Map) UpdateMap(keyboard, pad);
         if (Pressed(keyboard?.qKey, pad?.leftShoulder)) SelectTab((int)_tab - 1);
         if (Pressed(keyboard?.eKey, pad?.rightShoulder)) SelectTab((int)_tab + 1);
 
@@ -130,6 +136,11 @@ public class PauseMenu : MonoBehaviour
     {
         IsOpen = true;
         TimeControl.Request(this, 0f);
+        // Like GTA, the menu opens on the map centred on the player.
+        _tab = Tab.Map;
+        _row = 0;
+        _mapCenter = new Vector2(transform.position.x, transform.position.z);
+        _mapZoom = 3f;
         AudioListener.pause = true;
         if (_playerInput != null) _playerInput.DeactivateInput();
         if (_input != null)
@@ -260,6 +271,7 @@ public class PauseMenu : MonoBehaviour
         var content = new Rect(x, y, contentWidth, 600f);
         switch (_tab)
         {
+            case Tab.Map: content = new Rect(x, y, contentWidth, RefHeight - y - 60f); DrawMapTab(content); break;
             case Tab.Character: DrawCharacterTab(content); break;
             case Tab.Controls: DrawControlsTab(content); break;
             case Tab.Game: DrawGameTab(content); break;
@@ -268,7 +280,9 @@ public class PauseMenu : MonoBehaviour
         // Button hints, bottom right.
         _small.alignment = TextAnchor.MiddleRight;
         GUI.Label(new Rect(x, content.yMax + 14f, contentWidth, 30f),
-            "Q / E  Tab      ↑ ↓  Select      ← →  Adjust      Enter  Accept      Esc  Back", _small);
+            _tab == Tab.Map
+                ? "Q / E  Tab      W A S D / Drag  Pan      Scroll / + -  Zoom      Home  Centre      Esc  Back"
+                : "Q / E  Tab      ↑ ↓  Select      ← →  Adjust      Enter  Accept      Esc  Back", _small);
 
         GUI.matrix = savedMatrix;
     }
@@ -423,6 +437,106 @@ public class PauseMenu : MonoBehaviour
         if (Clicked(right)) { _row = row; Adjust(+1); }
     }
 
+    // ---- Map tab ---------------------------------------------------------------------------
+
+    const float MapMinZoom = 1f, MapMaxZoom = 24f;
+
+    void UpdateMap(Keyboard keyboard, Gamepad pad)
+    {
+        var pan = Vector2.zero;
+        if (keyboard != null)
+        {
+            if (keyboard.wKey.isPressed || keyboard.upArrowKey.isPressed) pan.y += 1;
+            if (keyboard.sKey.isPressed || keyboard.downArrowKey.isPressed) pan.y -= 1;
+            if (keyboard.dKey.isPressed || keyboard.rightArrowKey.isPressed) pan.x += 1;
+            if (keyboard.aKey.isPressed || keyboard.leftArrowKey.isPressed) pan.x -= 1;
+            if (keyboard.equalsKey.isPressed || keyboard.numpadPlusKey.isPressed) ZoomMap(1f + Time.unscaledDeltaTime * 2f);
+            if (keyboard.minusKey.isPressed || keyboard.numpadMinusKey.isPressed) ZoomMap(1f / (1f + Time.unscaledDeltaTime * 2f));
+            if (keyboard.homeKey.wasPressedThisFrame) _mapCenter = new Vector2(transform.position.x, transform.position.z);
+        }
+        if (pad != null)
+        {
+            pan += pad.leftStick.ReadValue();
+            ZoomMap(1f + (pad.rightTrigger.ReadValue() - pad.leftTrigger.ReadValue()) * Time.unscaledDeltaTime * 2f);
+            if (pad.buttonNorth.wasPressedThisFrame) _mapCenter = new Vector2(transform.position.x, transform.position.z);
+        }
+        float span = Countryside.Size / _mapZoom;
+        _mapCenter += Vector2.ClampMagnitude(pan, 1f) * span * 0.6f * Time.unscaledDeltaTime;
+        _mapCenter = Vector2.Max(Vector2.one * -Countryside.Size / 2, Vector2.Min(Vector2.one * Countryside.Size / 2, _mapCenter));
+    }
+
+    void ZoomMap(float factor) => _mapZoom = Mathf.Clamp(_mapZoom * factor, MapMinZoom, MapMaxZoom);
+
+    void DrawMapTab(Rect area)
+    {
+        var city = CityGenerator.Current;
+        var tex = city ? city.MapTexture : null;
+        Fill(area, Panel);
+        if (tex == null)
+        {
+            GUI.Label(area, "No map available", _centered);
+            return;
+        }
+
+        // Mouse: drag to pan, wheel to zoom.
+        var e = Event.current;
+        float spanX = Countryside.Size / _mapZoom, spanZ = spanX * area.height / area.width;
+        if (area.Contains(e.mousePosition))
+        {
+            if (e.type == EventType.MouseDrag)
+            {
+                _mapCenter += new Vector2(-e.delta.x * spanX / area.width, e.delta.y * spanZ / area.height);
+                e.Use();
+            }
+            else if (e.type == EventType.ScrollWheel)
+            {
+                ZoomMap(e.delta.y > 0 ? 1f / 1.15f : 1.15f);
+                e.Use();
+            }
+        }
+        spanX = Countryside.Size / _mapZoom;
+        spanZ = spanX * area.height / area.width;
+
+        float half = Countryside.Size / 2;
+        float minX = _mapCenter.x - spanX / 2, minZ = _mapCenter.y - spanZ / 2;
+        GUI.DrawTextureWithTexCoords(area, tex, new Rect((minX + half) / Countryside.Size, (minZ + half) / Countryside.Size, spanX / Countryside.Size, spanZ / Countryside.Size));
+
+        // Player marker, pointing the way the player faces.
+        var p = transform.position;
+        var marker = new Vector2(area.x + (p.x - minX) / spanX * area.width, area.y + (1f - (p.z - minZ) / spanZ) * area.height);
+        if (area.Contains(marker))
+        {
+            var saved = GUI.matrix;
+            GUIUtility.RotateAroundPivot(transform.eulerAngles.y, marker);
+            GUI.DrawTexture(new Rect(marker.x - 14f, marker.y - 16f, 28f, 32f), _arrow);
+            GUI.matrix = saved;
+        }
+
+        // Legend and location, bottom-left.
+        var legend = new Rect(area.x + 16f, area.yMax - 230f, 250f, 214f);
+        Fill(legend, new Color(0f, 0f, 0f, 0.65f));
+        (string label, Color color)[] keys =
+        {
+            ("City streets", new Color(0.72f, 0.74f, 0.76f)), ("Dirt roads", new Color(0.78f, 0.66f, 0.47f)),
+            ("Forest", new Color(0.26f, 0.4f, 0.25f)), ("Farmland", new Color(0.66f, 0.63f, 0.4f)),
+            ("Beach", new Color(0.82f, 0.76f, 0.58f)), ("Mountains", new Color(0.68f, 0.66f, 0.63f)), ("Sea", new Color(0.16f, 0.3f, 0.43f)),
+        };
+        for (int i = 0; i < keys.Length; i++)
+        {
+            var row = new Rect(legend.x + 14f, legend.y + 12f + i * 28f, legend.width - 28f, 24f);
+            Fill(new Rect(row.x, row.y + 4f, 16f, 16f), keys[i].color);
+            GUI.Label(new Rect(row.x + 26f, row.y, row.width - 26f, row.height), keys[i].label, _small);
+        }
+        city.Describe(p, out var street, out var district);
+        var where = new Rect(area.xMax - 470f, area.yMax - 74f, 454f, 58f);
+        Fill(where, new Color(0f, 0f, 0f, 0.65f));
+        _textRight.fontSize = 24;
+        GUI.Label(new Rect(where.x, where.y + 4f, where.width - 14f, 28f), street, _textRight);
+        _textRight.fontSize = 18;
+        GUI.Label(new Rect(where.x, where.y + 30f, where.width - 14f, 24f), district, _textRight);
+        _textRight.fontSize = 22;
+    }
+
     void DrawControlsTab(Rect area)
     {
         float half = (area.width - 12f) / 2f;
@@ -482,6 +596,37 @@ public class PauseMenu : MonoBehaviour
         GUI.color = previous;
     }
 
+    // Map marker: white chevron with a dark outline, pointing up.
+    static Texture2D MakeArrow()
+    {
+        const int w = 56, h = 64;
+        var tex = new Texture2D(w, h, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+        Vector2 tip = new(28, 4), left = new(4, 60), right = new(52, 60), notch = new(28, 44);
+        for (int y = 0; y < h; y++)
+        for (int x = 0; x < w; x++)
+        {
+            var p = new Vector2(x + 0.5f, y + 0.5f);
+            float d = Mathf.Max(Tri(p, tip, left, right), -Tri(p, left, notch, right));
+            // GUI textures are drawn top-down, so flip rows.
+            tex.SetPixel(x, h - 1 - y, d < -3f ? Color.white : d < 0.5f ? new Color(0.1f, 0.1f, 0.1f, Mathf.Clamp01(0.5f - d)) : Color.clear);
+        }
+        tex.Apply();
+        return tex;
+
+        static float Tri(Vector2 p, Vector2 a, Vector2 b, Vector2 c)
+        {
+            var g = (a + b + c) / 3f;
+            return Mathf.Max(Edge(p, a, b, g), Mathf.Max(Edge(p, b, c, g), Edge(p, c, a, g)));
+        }
+        static float Edge(Vector2 p, Vector2 a, Vector2 b, Vector2 inside)
+        {
+            var e = (b - a).normalized;
+            var n = new Vector2(e.y, -e.x);
+            if (Vector2.Dot(inside - a, n) > 0) n = -n;
+            return Vector2.Dot(p - a, n);
+        }
+    }
+
     void EnsureStyles()
     {
         if (_white == null)
@@ -490,6 +635,7 @@ public class PauseMenu : MonoBehaviour
             _white.SetPixel(0, 0, Color.white);
             _white.Apply();
         }
+        if (_arrow == null) _arrow = MakeArrow();
         if (_title != null) return;
 
         GUIStyle Make(int size, FontStyle style, TextAnchor anchor) => new(GUI.skin.label)

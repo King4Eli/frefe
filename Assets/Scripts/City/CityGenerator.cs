@@ -31,18 +31,22 @@ namespace Frefe.City
         public float Pitch => blockSize + roadWidth;
         public float Half => blocks * 0.5f * Pitch + roadWidth * 0.5f;
         public float TrafficWrap => Half + 6f;
-        public float ShoreX => Half + 40f;
 
         float[] lines;
         System.Random rng;
-        ChunkedMeshes city, terrain, map;
+        ChunkedMeshes city, map;
+        Countryside country;
+        readonly List<(Rect r, Color c, float layer)> mapRects = new();
+
+        public static CityGenerator Current { get; private set; }
+        public Texture2D MapTexture => country?.MapTexture;
         Transform colliders, buildingRoot;
-        Material water;
         Material[,] bulbs;
         readonly HashSet<int> palmAvenues = new() { 2, 4, 6 };
 
         void Awake()
         {
+            Current = this;
             if (materials == null) { Debug.LogError("CityGenerator: no CityMaterials assigned"); return; }
             Generate();
         }
@@ -55,12 +59,11 @@ namespace Frefe.City
             palmAvenues.Add(blocks);
 
             city = new ChunkedMeshes(160f);
-            terrain = new ChunkedMeshes(800f);
+
             map = new ChunkedMeshes(100000f);
             colliders = Child("Colliders");
             buildingRoot = Child("Props");
 
-            water = new Material(materials.water);
             bulbs = new Material[2, 3];
             for (int a = 0; a < 2; a++)
             {
@@ -69,16 +72,16 @@ namespace Frefe.City
                 bulbs[a, 2] = new Material(materials.bulbGreen);
             }
 
-            BuildTerrain();
             BuildRoads();
             for (int bx = 0; bx < blocks; bx++)
             for (int bz = 0; bz < blocks; bz++)
                 BuildBlock(bx, bz);
             BuildSignals();
             BuildMap();
+            country = new Countryside(this, materials, prefabs, seed);
+            country.Build(Child("Countryside"), map, mapHeight, mapRects.ConvertAll(r => (r.r, r.c)));
 
             city.Build(Child("City"), 0, false);
-            terrain.Build(Child("Terrain"), 0, true);
             map.Build(Child("Minimap"), mapLayer, false, false);
             SpawnTraffic();
             AddReflectionProbe();
@@ -86,7 +89,6 @@ namespace Frefe.City
 
         void Update()
         {
-            water.SetTextureOffset("_BaseMap", new Vector2(Time.time * 0.004f, Time.time * 0.0025f));
             for (int a = 0; a < 2; a++)
             {
                 var s = TrafficLights.State(a);
@@ -116,65 +118,6 @@ namespace Frefe.City
             go.transform.SetParent(colliders, false);
             go.transform.position = center;
             go.AddComponent<BoxCollider>().size = size;
-        }
-
-        // ---------------------------------------------------------------- terrain, beach, ocean
-
-        float Height(float x, float z)
-        {
-            // Tuck the ground under the city's own surface so the two never z-fight.
-            if (Mathf.Abs(x) < Half && Mathf.Abs(z) < Half) return -0.3f;
-            float dx = Mathf.Max(0, Mathf.Abs(x) - Half - 20f), dz = Mathf.Max(0, Mathf.Abs(z) - Half - 20f);
-            float d = Mathf.Sqrt(dx * dx + dz * dz);
-            float n = Mathf.PerlinNoise(x * 0.0018f + 31.7f, z * 0.0018f + 11.3f) * 0.7f
-                    + Mathf.PerlinNoise(x * 0.006f + 5.1f, z * 0.006f + 77.2f) * 0.3f;
-            float hills = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(120f, 1500f, d)) * (20f + 150f * n);
-            float landMask = 1f - Mathf.SmoothStep(0, 1, Mathf.InverseLerp(Half, ShoreX + 120f, x));
-            float sea = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(ShoreX, ShoreX + 260f, x)) * -28f;
-            return hills * landMask + sea;
-        }
-
-        void BuildTerrain()
-        {
-            const float size = 3600f, cell = 24f;
-            int n = Mathf.CeilToInt(size / cell);
-            float o = -size / 2;
-            var m = materials;
-            for (int i = 0; i < n; i++)
-            for (int j = 0; j < n; j++)
-            {
-                float x0 = o + i * cell, z0 = o + j * cell, x1 = x0 + cell, z1 = z0 + cell;
-                // The city sits on its own flat colliders, so skip the cells it fully covers.
-                if (x0 > -Half && x1 < Half && z0 > -Half && z1 < Half) continue;
-                var a = new Vector3(x0, Height(x0, z0), z0);
-                var b = new Vector3(x0, Height(x0, z1), z1);
-                var c = new Vector3(x1, Height(x1, z1), z1);
-                var d = new Vector3(x1, Height(x1, z0), z0);
-                Tri(a, b, c); Tri(a, c, d);
-            }
-
-            void Tri(Vector3 a, Vector3 b, Vector3 c)
-            {
-                var center = (a + b + c) / 3f;
-                var up = Vector3.Cross(b - a, c - a).normalized.y;
-                Material mat; float tile;
-                if (center.x > Half + 8f && center.y < 2.5f) { mat = m.sand; tile = m.sandTile; }
-                else if (up < 0.82f) { mat = m.rock; tile = m.rockTile; }
-                else if (Mathf.Abs(center.x) < Half + 60f && Mathf.Abs(center.z) < Half + 60f) { mat = m.grass; tile = m.grassTile; }
-                else { mat = m.hillGrass; tile = m.hillTile; }
-                terrain.Get(mat, center).Triangle(a, b, c, Uv(a, tile), Uv(b, tile), Uv(c, tile));
-            }
-            static Vector2 Uv(Vector3 p, float t) => new Vector2(p.x, p.z) / t;
-
-            // Ocean
-            var wgo = new GameObject("Ocean");
-            wgo.transform.SetParent(transform, false);
-            var wb = new MeshBuilder();
-            wb.Flat(Half, 6000f, -6000f, 6000f, -0.45f, m.waterTile);
-            wgo.AddComponent<MeshFilter>().sharedMesh = wb.ToMesh("Ocean");
-            var wr = wgo.AddComponent<MeshRenderer>();
-            wr.sharedMaterial = water;
-            wr.shadowCastingMode = ShadowCastingMode.Off;
         }
 
         // ---------------------------------------------------------------- roads
@@ -362,7 +305,7 @@ namespace Frefe.City
                 bx0 += shrink; bx1 -= shrink; bz0 += shrink; bz1 -= shrink;
             }
             if (shops && height > 6f) AddBoxCollider(new Vector3(center.x, baseY + 2.25f, center.z), new Vector3(x1 - x0, 4.5f, z1 - z0));
-            map.Get(m.mapBuilding, center).Flat(x0, x1, z0, z1, mapHeight + 0.25f, 1f);
+            MapRect(m.mapBuilding, x0, x1, z0, z1, 0.25f);
 
             // Roof clutter
             float rx0 = bx0, rx1 = bx1, rz0 = bz0, rz1 = bz1;
@@ -408,7 +351,7 @@ namespace Frefe.City
                 var c = new Vector3((x0 + x1) / 2, curb, (z0 + z1) / 2);
                 var go = Instantiate(b.prefab, c, Quaternion.Euler(0, yaws[side], 0), buildingRoot);
                 go.transform.localScale = Vector3.one * s;
-                map.Get(materials.mapBuilding, c).Flat(c.x - w * s / 2, c.x + w * s / 2, c.z - d * s / 2, c.z + d * s / 2, mapHeight + 0.25f, 1f);
+                MapRect(materials.mapBuilding, c.x - w * s / 2, c.x + w * s / 2, c.z - d * s / 2, c.z + d * s / 2, 0.25f);
                 return true;
             }
             return false;
@@ -466,7 +409,7 @@ namespace Frefe.City
                 if (Mathf.Abs(p.x - c.x) < 4f || Mathf.Abs(p.z - c.z) < 4f) continue;
                 if (Chance(0.3f)) Palm(p); else if (!PrefabTree(p)) Tree(p);
             }
-            map.Get(m.mapPark, c).Flat(x0, x1, z0, z1, mapHeight + 0.3f, 1f);
+            MapRect(m.mapPark, x0, x1, z0, z1, 0.3f);
         }
 
         void ParkingLot(float x0, float x1, float z0, float z1)
@@ -613,15 +556,21 @@ namespace Frefe.City
         void BuildMap()
         {
             var m = materials;
-            float y = mapHeight, h = Half;
-            var c = Vector3.zero;
-            map.Get(m.mapLand, c).Flat(-6000f, ShoreX + 80f, -6000f, 6000f, y, 1f);
-            map.Get(m.mapBeach, c).Flat(h + 10f, ShoreX + 80f, -6000f, 6000f, y + 0.05f, 1f);
-            map.Get(m.mapRoad, c).Flat(-h, h, -h, h, y + 0.1f, 1f);
+            float h = Half;
+            MapRect(m.mapRoad, -h, h, -h, h, 0.1f);
             for (int bx = 0; bx < blocks; bx++)
             for (int bz = 0; bz < blocks; bz++)
-                map.Get(m.mapBlock, c).Flat(lines[bx] + roadWidth / 2, lines[bx + 1] - roadWidth / 2,
-                    lines[bz] + roadWidth / 2, lines[bz + 1] - roadWidth / 2, y + 0.2f, 1f);
+                MapRect(m.mapBlock, lines[bx] + roadWidth / 2, lines[bx + 1] - roadWidth / 2,
+                    lines[bz] + roadWidth / 2, lines[bz + 1] - roadWidth / 2, 0.2f);
+            // The baked map paints these in layer order, like the minimap camera sees them.
+            mapRects.Sort((a, b) => a.layer.CompareTo(b.layer));
+        }
+
+        // A flat rectangle on the minimap layer, also recorded for the baked world map.
+        void MapRect(Material mat, float x0, float x1, float z0, float z1, float layer)
+        {
+            map.Get(mat, Vector3.zero).Flat(x0, x1, z0, z1, mapHeight + layer, 1f);
+            mapRects.Add((Rect.MinMaxRect(x0, z0, x1, z1), mat.GetColor("_BaseColor"), layer));
         }
 
         // ---------------------------------------------------------------- traffic
@@ -679,7 +628,7 @@ namespace Frefe.City
             probe.mode = ReflectionProbeMode.Realtime;
             probe.refreshMode = ReflectionProbeRefreshMode.ViaScripting;
             probe.timeSlicingMode = ReflectionProbeTimeSlicingMode.NoTimeSlicing;
-            probe.size = new Vector3(Half * 2 + 400f, 600f, Half * 2 + 400f);
+            probe.size = new Vector3(Countryside.Size + 1000f, 1200f, Countryside.Size + 1000f);
             probe.resolution = 256;
             probe.cullingMask = ~(1 << mapLayer);
             reflections = probe;
@@ -696,12 +645,15 @@ namespace Frefe.City
 
         public void Describe(Vector3 p, out string street, out string area)
         {
+            if (country != null && (Mathf.Abs(p.x) > Half + 5f || Mathf.Abs(p.z) > Half + 5f))
+            {
+                country.Describe(p, out street, out area);
+                return;
+            }
             int ix = Nearest(p.x, out float dx), iz = Nearest(p.z, out float dz);
             street = dx < dz ? AvenueNames[ix % AvenueNames.Length] : StreetNames[iz % StreetNames.Length];
 
-            if (p.x > Half + 5f) area = "Ocean Beach";
-            else if (Mathf.Abs(p.x) > Half + 30f || Mathf.Abs(p.z) > Half + 30f) area = "The Hills";
-            else if (new Vector2(p.x, p.z).magnitude < Half * 0.35f) area = "Downtown";
+            if (new Vector2(p.x, p.z).magnitude < Half * 0.35f) area = "Downtown";
             else if (p.x > Half * 0.5f) area = "Harbor District";
             else if (p.x < -Half * 0.5f) area = "West End";
             else area = p.z > 0 ? "Northgate" : "Southside";

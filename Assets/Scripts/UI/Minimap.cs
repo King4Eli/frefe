@@ -18,13 +18,15 @@ namespace Frefe.UI
         RectTransform arrow, north;
         Text streetText, areaText;
         CanvasGroup locationGroup;
-        float locationTimer;
+        float locationTimer, speed;
+        Vector3 lastPos;
         string lastStreet;
         Font font;
 
         void Start()
         {
             if (player == null) player = GameObject.FindGameObjectWithTag("Player")?.transform;
+            if (player) lastPos = player.position;
             font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             if (Camera.main) Camera.main.cullingMask &= ~(1 << city.mapLayer);
             BuildCamera();
@@ -107,6 +109,11 @@ namespace Frefe.UI
             var cam = Camera.main;
             float camYaw = cam ? cam.transform.eulerAngles.y : 0f;
             float playerYaw = player.eulerAngles.y;
+
+            // Zoom out when moving fast (sprinting, flying), like GTA does when driving.
+            if (Time.deltaTime > 0) speed = Mathf.Lerp(speed, (player.position - lastPos).magnitude / Time.deltaTime, Time.deltaTime * 2f);
+            lastPos = player.position;
+            mapCam.orthographicSize = Mathf.Lerp(mapCam.orthographicSize, zoom * Mathf.Lerp(1f, 3f, Mathf.InverseLerp(8f, 45f, speed)), Time.deltaTime * 2f);
 
             mapCam.transform.SetPositionAndRotation(
                 new Vector3(player.position.x, city.mapHeight + 100f, player.position.z),

@@ -77,7 +77,7 @@ public static class CityTextures
     public static Color Grass(float u, float v)
     {
         float n = Fbm(u, v, 8, 5, 4), m = Fbm(u, v, 32, 2, 5);
-        return Color.Lerp(new Color(0.16f, 0.3f, 0.09f), new Color(0.32f, 0.46f, 0.16f), n * 0.7f + m * 0.3f);
+        return Color.Lerp(new Color(0.2f, 0.28f, 0.11f), new Color(0.36f, 0.43f, 0.2f), n * 0.7f + m * 0.3f);
     }
 
     public static Color HillGrass(float u, float v)
@@ -136,6 +136,54 @@ public static class CityTextures
         if (x < 0.06f) green = new Color(0.45f, 0.45f, 0.2f);
         green.a = leaf ? 1f : 0f;
         return green;
+    }
+
+    public static Color Dirt(float u, float v)
+    {
+        float n = Fbm(u, v, 8, 5, 21), pebble = Hash((int)(u * 256), (int)(v * 256), 22);
+        var c = Color.Lerp(new Color(0.42f, 0.33f, 0.23f), new Color(0.6f, 0.5f, 0.37f), n);
+        if (pebble > 0.97f) c = Color.Lerp(c, new Color(0.7f, 0.67f, 0.6f), 0.7f);
+        return c;
+    }
+
+    // Crop rows running along v, alternating green and soil.
+    public static Color Farmland(float u, float v)
+    {
+        float n = Fbm(u, v, 8, 4, 23);
+        float row = Mathf.Repeat(u * 10f + (n - 0.5f) * 0.3f, 1f);
+        var crop = Color.Lerp(new Color(0.3f, 0.45f, 0.14f), new Color(0.55f, 0.6f, 0.2f), Fbm(u, v, 4, 3, 24));
+        var soil = Color.Lerp(new Color(0.36f, 0.27f, 0.18f), new Color(0.48f, 0.38f, 0.26f), n);
+        return row < 0.58f ? crop : soil;
+    }
+
+    public static Color PineNeedles(float u, float v)
+    {
+        float n = Fbm(u, v, 16, 4, 25);
+        return Color.Lerp(new Color(0.07f, 0.17f, 0.09f), new Color(0.16f, 0.3f, 0.14f), n);
+    }
+
+    // A clump of tapering blades; alpha cut out, darker at the base.
+    public static Color GrassBlade(float u, float v)
+    {
+        float a = 0;
+        for (int i = 0; i < 9; i++)
+        {
+            float x = 0.08f + i * 0.105f + (Hash(i, 0, 26) - 0.5f) * 0.05f;
+            float tall = 0.6f + Hash(i, 1, 26) * 0.4f;
+            float lean = (Hash(i, 2, 26) - 0.5f) * 0.25f;
+            float w = 0.045f * (1f - v / tall);
+            if (v < tall && Mathf.Abs(u - x - lean * v * v) < w) a = 1;
+        }
+        var c = Color.Lerp(new Color(0.12f, 0.24f, 0.06f), new Color(0.45f, 0.6f, 0.22f), v);
+        c.a = a;
+        return c;
+    }
+
+    public static Color CloudNoise(float u, float v)
+    {
+        float n = Fbm(u, v, 4, 6, 27);
+        n = Mathf.Clamp01((n - 0.25f) * 1.6f);
+        return new Color(n, n, n, 1);
     }
 
     public static Color WaterHeight(float u, float v)

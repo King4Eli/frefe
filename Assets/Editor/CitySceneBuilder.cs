@@ -32,15 +32,8 @@ public static class CitySceneBuilder
 
         var mats = CreateMaterials();
         var post = CreatePostProfile();
-        var sky = Mat("Sky", Shader.Find("Skybox/Procedural"), m =>
-        {
-            m.SetFloat("_SunSize", 0.035f);
-            m.SetFloat("_SunSizeConvergence", 6f);
-            m.SetFloat("_AtmosphereThickness", 0.85f);
-            m.SetColor("_SkyTint", new Color(0.46f, 0.55f, 0.68f));
-            m.SetColor("_GroundColor", new Color(0.42f, 0.4f, 0.38f));
-            m.SetFloat("_Exposure", 1.25f);
-        });
+        var clouds = SaveTexture("CloudNoise", 256, 256, CityTextures.Fill(256, 256, CityTextures.CloudNoise), TexKind.Mask);
+        var sky = Mat("Sky", Shader.Find("Frefe/Sky"), m => m.SetTexture("_CloudTex", clouds));
 
         var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
@@ -69,7 +62,7 @@ public static class CitySceneBuilder
         var mainCam = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(Prefabs + "MainCamera.prefab"));
         var cam = mainCam.GetComponent<Camera>();
         cam.cullingMask &= ~(1 << MapLayer);
-        cam.farClipPlane = 3000f;
+        cam.farClipPlane = 6000f;
         if (!mainCam.TryGetComponent<UniversalAdditionalCameraData>(out var camData))
             camData = mainCam.AddComponent<UniversalAdditionalCameraData>();
         camData.renderPostProcessing = true;
@@ -79,7 +72,7 @@ public static class CitySceneBuilder
         var follow = followGo.GetComponent<CinemachineCamera>();
         follow.Follow = player.GetComponentsInChildren<Transform>().First(t => t.name == "PlayerCameraRoot");
         var lens = follow.Lens;
-        lens.FarClipPlane = 3000f;
+        lens.FarClipPlane = 6000f;
         lens.FieldOfView = 50f;
         follow.Lens = lens;
 
@@ -95,21 +88,15 @@ public static class CitySceneBuilder
         RenderSettings.ambientGroundColor = new Color(0.3f, 0.27f, 0.24f);
         RenderSettings.fog = true;
         RenderSettings.fogMode = FogMode.Linear;
-        RenderSettings.fogColor = new Color(0.74f, 0.8f, 0.86f);
-        RenderSettings.fogStartDistance = 140f;
-        RenderSettings.fogEndDistance = 1500f;
+        RenderSettings.fogColor = new Color(0.74f, 0.82f, 0.9f);
+        RenderSettings.fogStartDistance = 350f;
+        RenderSettings.fogEndDistance = 4200f;
         RenderSettings.defaultReflectionMode = DefaultReflectionMode.Skybox;
 
         EditorSceneManager.SaveScene(scene, ScenePath);
         EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
 
-        // Longer shadows so towers shade the street.
-        foreach (var guid in AssetDatabase.FindAssets("t:UniversalRenderPipelineAsset", new[] { "Assets/Settings" }))
-        {
-            var rp = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>(AssetDatabase.GUIDToAssetPath(guid));
-            rp.shadowDistance = 220f;
-            EditorUtility.SetDirty(rp);
-        }
+        TuneGraphics();
 
         if (AssetDatabase.IsValidFolder(OldSample)) AssetDatabase.DeleteAsset(OldSample);
         AssetDatabase.SaveAssets();
@@ -161,17 +148,44 @@ public static class CitySceneBuilder
         m.carGlass = Plain("CarGlass", new Color(0.05f, 0.07f, 0.09f), 0.95f, 0.3f);
         m.tire = Plain("Tire", new Color(0.06f, 0.06f, 0.06f), 0.2f);
 
-        // Water: smooth, tinted, with a tiling ripple normal map that the generator scrolls.
+        // Water: custom ocean shader with depth-tinted shallows, foam and reflections.
         var waterN = SaveTexture("WaterNormal", 256, 256, CityTextures.NormalMap(256, CityTextures.WaterHeight, 6f), TexKind.Normal);
-        m.water = Mat("Water", lit, x =>
+        m.water = Mat("Water", Shader.Find("Frefe/Water"), x => x.SetTexture("_NormalMap", waterN));
+        m.mapWater = new Color(0.16f, 0.3f, 0.43f);
+
+        // Countryside: terrain layers, instanced forest trees and grass, barns.
+        var dirtTex = SaveTexture("Dirt", 256, 256, CityTextures.Fill(256, 256, CityTextures.Dirt), TexKind.Color);
+        var farmTex = SaveTexture("Farmland", 256, 256, CityTextures.Fill(256, 256, CityTextures.Farmland), TexKind.Color);
+        Texture2D Tex(string name) => AssetDatabase.LoadAssetAtPath<Texture2D>($"{TexDir}/{name}.png");
+        m.terrainLayers = new[]
         {
-            x.SetColor("_BaseColor", new Color(0.08f, 0.3f, 0.4f));
-            x.SetFloat("_Smoothness", 0.93f);
-            x.SetFloat("_Metallic", 0.1f);
-            x.SetTexture("_BumpMap", waterN);
-            x.SetFloat("_BumpScale", 0.6f);
-            x.EnableKeyword("_NORMALMAP");
+            Layer("Grass", Tex("Grass"), 6f), Layer("DryGrass", Tex("HillGrass"), 18f), Layer("Rock", Tex("Rock"), 14f),
+            Layer("Sand", Tex("Sand"), 8f), Layer("Dirt", dirtTex, 6f), Layer("Farmland", farmTex, 10f),
+        };
+        m.terrainMaterial = Mat("Terrain", Shader.Find("Universal Render Pipeline/Terrain/Lit"), _ => { });
+        m.treeLeaf.enableInstancing = true;
+        m.palmTrunk.enableInstancing = true;
+        var needles = Surface("PineNeedles", 128, CityTextures.PineNeedles, 0.1f);
+        needles.enableInstancing = true;
+        var blade = SaveTexture("GrassBlade", 128, 128, CityTextures.Fill(128, 128, CityTextures.GrassBlade), TexKind.Alpha);
+        var grassMat = Mat("GrassBlade", lit, x =>
+        {
+            x.SetTexture("_BaseMap", blade);
+            x.SetColor("_BaseColor", Color.white);
+            x.SetFloat("_Smoothness", 0.1f);
+            x.SetFloat("_AlphaClip", 1f);
+            x.SetFloat("_Cutoff", 0.5f);
+            x.SetFloat("_Cull", 0f);
+            x.EnableKeyword("_ALPHATEST_ON");
+            x.renderQueue = (int)RenderQueue.AlphaTest;
+            x.SetOverrideTag("RenderType", "TransparentCutout");
+            x.enableInstancing = true;
         });
+        m.forestTrees = CountrysideAssets.Trees(m.palmTrunk, needles, m.treeLeaf);
+        m.grassTuft = CountrysideAssets.GrassTuft(grassMat);
+        m.barnRed = Plain("BarnRed", new Color(0.55f, 0.12f, 0.09f), 0.2f);
+        m.barnRoof = Plain("BarnRoof", new Color(0.36f, 0.38f, 0.41f), 0.5f, 0.6f);
+        m.silo = Plain("Silo", new Color(0.76f, 0.76f, 0.73f), 0.35f, 0.3f);
 
         // Palm fronds: alpha-tested and double-sided.
         var frond = SaveTexture("PalmFrond", 128, 256, CityTextures.Fill(128, 256, CityTextures.PalmFrond), TexKind.Alpha);
@@ -252,6 +266,74 @@ public static class CitySceneBuilder
             x.EnableKeyword("_METALLICSPECGLOSSMAP");
         });
         static Material Flat(string name, Shader s, Color c) => Mat(name, s, x => x.SetColor("_BaseColor", c));
+        static TerrainLayer Layer(string name, Texture2D tex, float tile)
+        {
+            Directory.CreateDirectory(Root + "/Terrain");
+            var path = $"{Root}/Terrain/{name}.terrainlayer";
+            var layer = AssetDatabase.LoadAssetAtPath<TerrainLayer>(path);
+            if (layer == null) { layer = new TerrainLayer(); AssetDatabase.CreateAsset(layer, path); }
+            layer.diffuseTexture = tex;
+            layer.tileSize = new Vector2(tile, tile);
+            layer.smoothness = 0f;
+            layer.metallic = 0f;
+            EditorUtility.SetDirty(layer);
+            return layer;
+        }
+    }
+
+    // Sharper, longer shadows, MSAA, the depth texture the water needs, and screen-space ambient occlusion.
+    static void TuneGraphics()
+    {
+        foreach (var guid in AssetDatabase.FindAssets("t:UniversalRenderPipelineAsset", new[] { "Assets/Settings" }))
+        {
+            var rp = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>(AssetDatabase.GUIDToAssetPath(guid));
+            rp.shadowDistance = 350f;
+            rp.shadowCascadeCount = 4;
+            rp.msaaSampleCount = 4;
+            rp.supportsCameraDepthTexture = true;
+            var so = new SerializedObject(rp);
+            var res = so.FindProperty("m_MainLightShadowmapResolution");
+            if (res != null) res.intValue = 4096;
+            var soft = so.FindProperty("m_SoftShadowQuality");
+            if (soft != null) soft.intValue = 3;   // High
+            so.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(rp);
+        }
+
+        // The island terrain is created at runtime, so nothing in the scene pulls in the terrain engine's
+        // shaders; without them the build logs "Unable to find shaders used for the terrain engine".
+        var gs = new SerializedObject(AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/GraphicsSettings.asset")[0]);
+        var always = gs.FindProperty("m_AlwaysIncludedShaders");
+        foreach (var name in new[] { "Nature/Terrain/BillboardTree", "Hidden/TerrainEngine/BillboardTree", "Hidden/TerrainEngine/CameraFacingBillboardTree", "Hidden/TerrainEngine/Details/Vertexlit" })
+        {
+            var shader = Shader.Find(name);
+            if (!shader) continue;
+            bool present = false;
+            for (int i = 0; i < always.arraySize; i++) present |= always.GetArrayElementAtIndex(i).objectReferenceValue == shader;
+            if (present) continue;
+            always.InsertArrayElementAtIndex(always.arraySize);
+            always.GetArrayElementAtIndex(always.arraySize - 1).objectReferenceValue = shader;
+        }
+        gs.ApplyModifiedPropertiesWithoutUndo();
+
+        var renderer = AssetDatabase.LoadAssetAtPath<UniversalRendererData>("Assets/Settings/PC_Renderer.asset");
+        if (renderer && !renderer.rendererFeatures.Exists(f => f is ScreenSpaceAmbientOcclusion))
+        {
+            var ssao = ScriptableObject.CreateInstance<ScreenSpaceAmbientOcclusion>();
+            ssao.name = "SSAO";
+            AssetDatabase.AddObjectToAsset(ssao, renderer);
+            AssetDatabase.TryGetGUIDAndLocalFileIdentifier(ssao, out _, out long localId);
+            var so = new SerializedObject(renderer);
+            var features = so.FindProperty("m_RendererFeatures");
+            var map = so.FindProperty("m_RendererFeatureMap");
+            features.InsertArrayElementAtIndex(features.arraySize);
+            features.GetArrayElementAtIndex(features.arraySize - 1).objectReferenceValue = ssao;
+            map.InsertArrayElementAtIndex(map.arraySize);
+            map.GetArrayElementAtIndex(map.arraySize - 1).longValue = localId;
+            so.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(renderer);
+        }
+        AssetDatabase.SaveAssets();
     }
 
     static Material Mat(string name, Shader shader, Action<Material> setup)

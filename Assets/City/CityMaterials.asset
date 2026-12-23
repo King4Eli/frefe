@@ -57,13 +57,29 @@ MonoBehaviour:
   carGlass: {fileID: 2100000, guid: fb40144d22eec80449cb1759ea96b44e, type: 2}
   tire: {fileID: 2100000, guid: 7ac5cd5ccc1951947bc3615c38dfb096, type: 2}
   taillight: {fileID: 2100000, guid: 8041da9f257715140bb3b92f5237fcdd, type: 2}
+  terrainMaterial: {fileID: 2100000, guid: d30bb3daeed82704d8942c3dfa2a4a8a, type: 2}
+  terrainLayers:
+  - {fileID: 8574412962073106934, guid: 8d1283bdebbdd87489ae28421e3af959, type: 2}
+  - {fileID: 8574412962073106934, guid: 3f9908861b45ce04289e09db3100479a, type: 2}
+  - {fileID: 8574412962073106934, guid: 0d0ee8b270adb994fa77e4596096dbb5, type: 2}
+  - {fileID: 8574412962073106934, guid: f504286939b63a54f840d75ba7af22cd, type: 2}
+  - {fileID: 8574412962073106934, guid: caa1780de1c3f124798bd3a12c775d3d, type: 2}
+  - {fileID: 8574412962073106934, guid: 9f07df892dc6bc845aa83249024ba61f, type: 2}
+  forestTrees:
+  - {fileID: 5560025503373511851, guid: 3b1985cc6c5e3bd43832d18680ae2907, type: 3}
+  - {fileID: 1313961158133545106, guid: 7e48fd44fdf62134ba4a07a42e0092e6, type: 3}
+  - {fileID: 2870688019205188449, guid: 32b0b398e770e194a8041198c3482337, type: 3}
+  grassTuft: {fileID: 4508123493098573449, guid: dfce55f8e0dc4294ab82ead5c28a919a, type: 3}
+  barnRed: {fileID: 2100000, guid: 33a305616be095d4ab1eed9a31c8a5ed, type: 2}
+  barnRoof: {fileID: 2100000, guid: a2c7ebe3473e66e4381e069f7acd4289, type: 2}
+  silo: {fileID: 2100000, guid: 9b3d17dd86c52cd4391ee051922919c7, type: 2}
   mapLand: {fileID: 2100000, guid: 38569e57d491ce34d82506e9020201d1, type: 2}
   mapRoad: {fileID: 2100000, guid: a58db8392f2b12d40aa27a846e3fb140, type: 2}
   mapBlock: {fileID: 2100000, guid: 99361bf9eba8ff6448513074cd27e46e, type: 2}
   mapBuilding: {fileID: 2100000, guid: 84879fa87bc1d064b895fe6dfd61c252, type: 2}
   mapPark: {fileID: 2100000, guid: 0669d748c236aaa498e4046eba85f511, type: 2}
   mapBeach: {fileID: 2100000, guid: 8695fa660f55e434eafd96873eb5bc1e, type: 2}
-  mapWater: {r: 0.24, g: 0.36, b: 0.45, a: 1}
+  mapWater: {r: 0.16, g: 0.3, b: 0.43, a: 1}
   asphaltTile: 8
   sidewalkTile: 2
   grassTile: 4

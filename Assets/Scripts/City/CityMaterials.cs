@@ -43,6 +43,17 @@ namespace Frefe.City
         public Material tire;
         public Material taillight;
 
+        [Header("Countryside")]
+        public Material terrainMaterial;
+        [Tooltip("grass, dry grass, rock, sand, dirt, farmland")]
+        public TerrainLayer[] terrainLayers;
+        [Tooltip("Instanced terrain trees: pines first, round tree last")]
+        public GameObject[] forestTrees;
+        public GameObject grassTuft;
+        public Material barnRed;
+        public Material barnRoof;
+        public Material silo;
+
         [Header("Minimap (unlit)")]
         public Material mapLand;
         public Material mapRoad;
