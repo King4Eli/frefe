@@ -1,0 +1,461 @@
+using StarterAssets;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.Controls;
+
+// GTA V style pause menu. Esc (pad Start) opens and closes it and pauses the game.
+// Q/E (pad bumpers) change tab, Up/Down select, Left/Right adjust, Enter (pad A) activates.
+public class PauseMenu : MonoBehaviour
+{
+    public static bool IsOpen { get; private set; }
+
+    enum Tab { Character, Controls, Game }
+    static readonly string[] TabNames = { "CHARACTER", "CONTROLS", "GAME" };
+    static readonly string[] GameItems = { "Resume", "Respawn", "Quit Game" };
+
+    static readonly (string action, string keys)[] Controls =
+    {
+        ("Move", "W A S D  /  Left stick"),
+        ("Look", "Mouse  /  Right stick"),
+        ("Jump", "Space  /  A"),
+        ("Sprint", "Left Shift  /  Left trigger"),
+        ("Take off", "Jump in mid-air, or F  /  Y"),
+        ("Fly up / down", "Space / Ctrl or C  /  A / B"),
+        ("Boost while flying", "Left Shift  /  Left trigger"),
+        ("Land", "Fly down onto the ground, or F  /  Y"),
+        ("Laser eyes", "Hold left mouse button  /  Right trigger"),
+        ("Switch character", "Hold Left Alt  /  Left bumper"),
+        ("Pause menu", "Esc  /  Start"),
+    };
+
+    const float RefHeight = 1080f, RowHeight = 50f;
+    static readonly Color Accent = new(0.27f, 0.6f, 0.95f);
+    static readonly Color Panel = new(0f, 0f, 0f, 0.6f);
+
+    Tab _tab;
+    int _row;
+    float _timeScaleBeforeOpen = 1f;
+
+    PlayerInput _playerInput;
+    StarterAssetsInputs _input;
+    CharacterStats _stats;
+    CharacterSwitcher _switcher;
+    Health _health;
+    Stamina _stamina;
+
+    Texture2D _white;
+    GUIStyle _title, _heading, _text, _paragraph, _textRight, _small, _centered;
+
+    // Character tab rows: the character picker, one row per stat, then reset.
+    int CharacterRows => 1 + CharacterStats.All.Length + 1;
+    int ResetRow => CharacterRows - 1;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+    static void AttachToPlayers()
+    {
+        foreach (var player in FindObjectsByType<ThirdPersonController>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
+            if (!player.TryGetComponent<PauseMenu>(out _))
+                player.gameObject.AddComponent<PauseMenu>();
+    }
+
+    void Start()
+    {
+        _playerInput = GetComponent<PlayerInput>();
+        _input = GetComponent<StarterAssetsInputs>();
+        _stats = GetComponent<CharacterStats>();
+        _switcher = GetComponent<CharacterSwitcher>();
+        _health = GetComponent<Health>();
+        _stamina = GetComponent<Stamina>();
+    }
+
+    void OnDestroy()
+    {
+        if (IsOpen) Close();
+    }
+
+    void Update()
+    {
+        var keyboard = Keyboard.current;
+        var pad = Gamepad.current;
+
+        if (Pressed(keyboard?.escapeKey, pad?.startButton))
+        {
+            if (IsOpen) Close();
+            else Open();
+            return;
+        }
+        if (!IsOpen) return;
+
+        if (Pressed(keyboard?.qKey, pad?.leftShoulder)) SelectTab((int)_tab - 1);
+        if (Pressed(keyboard?.eKey, pad?.rightShoulder)) SelectTab((int)_tab + 1);
+
+        int rows = RowCount();
+        if (rows > 0)
+        {
+            if (Pressed(keyboard?.upArrowKey, pad?.dpad.up) || Pressed(keyboard?.wKey, null)) _row = (_row + rows - 1) % rows;
+            if (Pressed(keyboard?.downArrowKey, pad?.dpad.down) || Pressed(keyboard?.sKey, null)) _row = (_row + 1) % rows;
+        }
+        if (Pressed(keyboard?.leftArrowKey, pad?.dpad.left) || Pressed(keyboard?.aKey, null)) Adjust(-1);
+        if (Pressed(keyboard?.rightArrowKey, pad?.dpad.right) || Pressed(keyboard?.dKey, null)) Adjust(+1);
+        if (Pressed(keyboard?.enterKey, pad?.buttonSouth) || Pressed(keyboard?.spaceKey, null)) Activate();
+        if (Pressed(null, pad?.buttonEast)) Close();
+    }
+
+    static bool Pressed(ButtonControl key, ButtonControl button) =>
+        key?.wasPressedThisFrame == true || button?.wasPressedThisFrame == true;
+
+    void Open()
+    {
+        IsOpen = true;
+        _timeScaleBeforeOpen = Time.timeScale;
+        Time.timeScale = 0f;
+        AudioListener.pause = true;
+        if (_playerInput != null) _playerInput.DeactivateInput();
+        if (_input != null)
+        {
+            // Inputs stop updating while deactivated, so clear anything held.
+            _input.move = _input.look = Vector2.zero;
+            _input.jump = _input.sprint = false;
+            _input.cursorLocked = false;
+        }
+        Cursor.lockState = CursorLockMode.None;
+        Cursor.visible = true;
+    }
+
+    void Close()
+    {
+        IsOpen = false;
+        Time.timeScale = _timeScaleBeforeOpen;
+        AudioListener.pause = false;
+        if (_playerInput != null) _playerInput.ActivateInput();
+        if (_input != null) _input.cursorLocked = true;
+        Cursor.lockState = CursorLockMode.Locked;
+        Cursor.visible = false;
+    }
+
+    void SelectTab(int index)
+    {
+        _tab = (Tab)((index + TabNames.Length) % TabNames.Length);
+        _row = 0;
+    }
+
+    int RowCount() => _tab switch
+    {
+        Tab.Character => CharacterRows,
+        Tab.Game => GameItems.Length,
+        _ => 0,
+    };
+
+    void Adjust(int direction)
+    {
+        if (_tab != Tab.Character) return;
+        if (_row == 0)
+        {
+            if (_switcher != null && _switcher.Characters.Length > 1)
+            {
+                int count = _switcher.Characters.Length;
+                _switcher.Switch((Mathf.Max(0, _switcher.CurrentIndex) + direction + count) % count);
+            }
+        }
+        else if (_row < ResetRow && _stats != null)
+        {
+            var stat = CharacterStats.All[_row - 1];
+            if (direction > 0) _stats.Raise(stat);
+            else _stats.Lower(stat);
+        }
+    }
+
+    void Activate()
+    {
+        if (_tab == Tab.Character && _row == ResetRow && _stats != null)
+            _stats.ResetToPreset();
+        else if (_tab == Tab.Game)
+            RunGameItem(_row);
+    }
+
+    void RunGameItem(int index)
+    {
+        switch (index)
+        {
+            case 0:
+                Close();
+                break;
+            case 1:
+                if (_health != null) _health.Respawn();
+                Close();
+                break;
+            case 2:
+#if UNITY_EDITOR
+                UnityEditor.EditorApplication.isPlaying = false;
+#else
+                Application.Quit();
+#endif
+                break;
+        }
+    }
+
+    // ---- Drawing ---------------------------------------------------------------------------
+
+    void OnGUI()
+    {
+        if (!IsOpen) return;
+        EnsureStyles();
+        GUI.depth = -100; // above the HUD
+
+        // Lay out at 1080p and scale to the real screen.
+        float scale = Screen.height / RefHeight;
+        var savedMatrix = GUI.matrix;
+        GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1f));
+        float width = Screen.width / scale;
+
+        Fill(new Rect(0f, 0f, width, RefHeight), new Color(0f, 0f, 0f, 0.55f));
+
+        float contentWidth = Mathf.Min(1300f, width - 80f);
+        float x = (width - contentWidth) / 2f, y = 80f;
+
+        // Header: game title on the left, character and status on the right.
+        GUI.Label(new Rect(x, y, contentWidth, 80f), "frefe", _title);
+        _textRight.fontSize = 26;
+        GUI.Label(new Rect(x, y + 6f, contentWidth, 34f), (_stats != null ? _stats.Character : "Player").ToUpper(), _textRight);
+        _textRight.fontSize = 20;
+        GUI.Label(new Rect(x, y + 40f, contentWidth, 28f), StatusLine(), _textRight);
+        _textRight.fontSize = 22;
+        y += 100f;
+
+        // Tab bar.
+        float tabWidth = contentWidth / TabNames.Length;
+        for (int i = 0; i < TabNames.Length; i++)
+        {
+            var tab = new Rect(x + i * tabWidth, y, tabWidth - 4f, 46f);
+            bool selected = (int)_tab == i;
+            Fill(tab, selected ? Color.white : Panel);
+            if (selected) Fill(new Rect(tab.x, tab.y, tab.width, 5f), Accent);
+            _centered.normal.textColor = selected ? Color.black : Color.white;
+            GUI.Label(tab, TabNames[i], _centered);
+            if (Clicked(tab)) SelectTab(i);
+        }
+        y += 54f;
+
+        var content = new Rect(x, y, contentWidth, 600f);
+        switch (_tab)
+        {
+            case Tab.Character: DrawCharacterTab(content); break;
+            case Tab.Controls: DrawControlsTab(content); break;
+            case Tab.Game: DrawGameTab(content); break;
+        }
+
+        // Button hints, bottom right.
+        _small.alignment = TextAnchor.MiddleRight;
+        GUI.Label(new Rect(x, content.yMax + 14f, contentWidth, 30f),
+            "Q / E  Tab      ↑ ↓  Select      ← →  Adjust      Enter  Accept      Esc  Back", _small);
+
+        GUI.matrix = savedMatrix;
+    }
+
+    string StatusLine()
+    {
+        var parts = new System.Collections.Generic.List<string>();
+        if (_health != null) parts.Add($"Health {Mathf.CeilToInt(_health.Current)}/{Mathf.CeilToInt(_health.MaxHealth)}");
+        if (_stamina != null) parts.Add($"Stamina {Mathf.CeilToInt(_stamina.Current)}/{Mathf.CeilToInt(_stamina.Max)}");
+        parts.Add("PAUSED");
+        return string.Join("     ", parts);
+    }
+
+    void DrawCharacterTab(Rect area)
+    {
+        var list = new Rect(area.x, area.y, area.width * 0.55f - 6f, area.height);
+        var info = new Rect(list.xMax + 12f, area.y, area.width - list.width - 12f, area.height);
+        Fill(list, Panel);
+        Fill(info, Panel);
+
+        // Rows.
+        for (int i = 0; i < CharacterRows; i++)
+        {
+            var row = new Rect(list.x + 10f, list.y + 10f + i * (RowHeight + 4f), list.width - 20f, RowHeight);
+            bool selected = _row == i;
+            Fill(row, selected ? Color.white : new Color(1f, 1f, 1f, 0.06f));
+            var textColor = selected ? Color.black : Color.white;
+            _text.normal.textColor = _textRight.normal.textColor = textColor;
+            var label = new Rect(row.x + 16f, row.y, row.width * 0.4f, row.height);
+            var value = new Rect(row.x + row.width * 0.4f, row.y, row.width * 0.6f - 16f, row.height);
+
+            if (i == 0)
+            {
+                GUI.Label(label, "Character", _text);
+                bool canSwitch = _switcher != null && _switcher.Characters.Length > 1;
+                string name = _stats != null ? _stats.Character : "Player";
+                GUI.Label(value, canSwitch ? $"<   {name}   >" : name, _textRight);
+                if (canSwitch) ArrowButtons(value, 0);
+            }
+            else if (i < ResetRow)
+            {
+                var stat = CharacterStats.All[i - 1];
+                GUI.Label(label, stat.ToString(), _text);
+                if (_stats != null)
+                {
+                    DrawSegments(value, _stats.Get(stat), selected);
+                    ArrowButtons(value, i);
+                }
+            }
+            else
+            {
+                GUI.Label(label, "Reset to default", _text);
+                if (Clicked(row)) { _row = i; Activate(); }
+            }
+
+            if (Clicked(row)) _row = i;
+        }
+
+        // Points left to spend.
+        if (_stats != null)
+        {
+            var pool = new Rect(list.x + 10f, list.yMax - 70f, list.width - 20f, 60f);
+            Fill(pool, _stats.Unspent > 0 ? new Color(Accent.r, Accent.g, Accent.b, 0.35f) : new Color(1f, 1f, 1f, 0.06f));
+            _text.normal.textColor = _textRight.normal.textColor = Color.white;
+            GUI.Label(new Rect(pool.x + 16f, pool.y, pool.width, pool.height), "POINTS TO SPEND", _text);
+            _textRight.fontSize = 30;
+            GUI.Label(new Rect(pool.x, pool.y, pool.width - 16f, pool.height), _stats.Unspent.ToString(), _textRight);
+            _textRight.fontSize = 22;
+        }
+
+        DrawCharacterInfo(info);
+    }
+
+    void DrawCharacterInfo(Rect area)
+    {
+        float x = area.x + 24f, w = area.width - 48f, y = area.y + 20f;
+        _text.normal.textColor = Color.white;
+
+        if (_row == 0)
+        {
+            GUI.Label(new Rect(x, y, w, 40f), "CHARACTER", _heading);
+            GUI.Label(new Rect(x, y + 50f, w, 120f),
+                "Choose who to play as. Every character keeps their own stat spread.\n\nIn game, hold Left Alt to switch.", _paragraph);
+        }
+        else if (_row < ResetRow && _stats != null)
+        {
+            var stat = CharacterStats.All[_row - 1];
+            GUI.Label(new Rect(x, y, w, 40f), stat.ToString().ToUpper(), _heading);
+            GUI.Label(new Rect(x, y + 50f, w, 80f), CharacterStats.Description(stat), _paragraph);
+            _textRight.normal.textColor = Color.white;
+            GUI.Label(new Rect(x, y + 130f, w, 34f), "Points", _text);
+            GUI.Label(new Rect(x, y + 130f, w, 34f), $"{_stats.Get(stat)} / {CharacterStats.MaxPoints}", _textRight);
+            GUI.Label(new Rect(x, y + 166f, w, 34f), "Effect", _text);
+            GUI.Label(new Rect(x, y + 166f, w, 34f), _stats.Effect(stat), _textRight);
+        }
+        else
+        {
+            GUI.Label(new Rect(x, y, w, 40f), "RESET", _heading);
+            GUI.Label(new Rect(x, y + 50f, w, 80f), "Put this character's points back to their starting spread.", _paragraph);
+        }
+
+        // Every stat at a glance, plus how the trade-off works.
+        if (_stats == null) return;
+        float summaryY = area.yMax - 250f;
+        Fill(new Rect(x, summaryY - 14f, w, 2f), new Color(1f, 1f, 1f, 0.25f));
+        _textRight.normal.textColor = Color.white;
+        foreach (var stat in CharacterStats.All)
+        {
+            GUI.Label(new Rect(x, summaryY, w, 30f), stat.ToString(), _text);
+            GUI.Label(new Rect(x, summaryY, w, 30f), _stats.Effect(stat), _textRight);
+            summaryY += 32f;
+        }
+        _small.alignment = TextAnchor.UpperLeft;
+        GUI.Label(new Rect(x, summaryY + 12f, w, 80f),
+            $"Each character has {CharacterStats.Budget} points. To raise a stat, first lower another to free up a point.",
+            _small);
+    }
+
+    // Ten segments filled up to points, GTA skill-bar style.
+    void DrawSegments(Rect value, int points, bool selected)
+    {
+        const float segmentWidth = 22f, gap = 4f, height = 14f;
+        float total = CharacterStats.MaxPoints * segmentWidth + (CharacterStats.MaxPoints - 1) * gap;
+        float x = value.xMax - total - 34f, y = value.center.y - height / 2f;
+        var on = selected ? Accent : Color.white;
+        var off = selected ? new Color(0f, 0f, 0f, 0.2f) : new Color(1f, 1f, 1f, 0.15f);
+        for (int i = 0; i < CharacterStats.MaxPoints; i++)
+            Fill(new Rect(x + i * (segmentWidth + gap), y, segmentWidth, height), i < points ? on : off);
+
+        _centered.normal.textColor = selected ? Color.black : Color.white;
+        GUI.Label(new Rect(x - 40f, value.y, 30f, value.height), "<", _centered);
+        GUI.Label(new Rect(value.xMax - 30f, value.y, 30f, value.height), ">", _centered);
+    }
+
+    // Clicking the left or right part of a value adjusts it.
+    void ArrowButtons(Rect value, int row)
+    {
+        var left = new Rect(value.x, value.y, value.width / 2f, value.height);
+        var right = new Rect(value.center.x, value.y, value.width / 2f, value.height);
+        if (Clicked(left)) { _row = row; Adjust(-1); }
+        if (Clicked(right)) { _row = row; Adjust(+1); }
+    }
+
+    void DrawControlsTab(Rect area)
+    {
+        Fill(area, Panel);
+        float y = area.y + 16f;
+        for (int i = 0; i < Controls.Length; i++)
+        {
+            var row = new Rect(area.x + 10f, y, area.width - 20f, 46f);
+            if (i % 2 == 0) Fill(row, new Color(1f, 1f, 1f, 0.05f));
+            _text.normal.textColor = _textRight.normal.textColor = Color.white;
+            GUI.Label(new Rect(row.x + 16f, row.y, row.width, row.height), Controls[i].action, _text);
+            GUI.Label(new Rect(row.x, row.y, row.width - 16f, row.height), Controls[i].keys, _textRight);
+            y += 50f;
+        }
+    }
+
+    void DrawGameTab(Rect area)
+    {
+        var list = new Rect(area.x, area.y, area.width * 0.4f, 20f + GameItems.Length * (RowHeight + 4f));
+        Fill(list, Panel);
+        for (int i = 0; i < GameItems.Length; i++)
+        {
+            var row = new Rect(list.x + 10f, list.y + 10f + i * (RowHeight + 4f), list.width - 20f, RowHeight);
+            bool selected = _row == i;
+            Fill(row, selected ? Color.white : new Color(1f, 1f, 1f, 0.06f));
+            _text.normal.textColor = selected ? Color.black : Color.white;
+            GUI.Label(new Rect(row.x + 16f, row.y, row.width, row.height), GameItems[i], _text);
+            if (Clicked(row)) { _row = i; RunGameItem(i); }
+        }
+    }
+
+    static bool Clicked(Rect rect) => GUI.Button(rect, GUIContent.none, GUIStyle.none);
+
+    void Fill(Rect rect, Color color)
+    {
+        var previous = GUI.color;
+        GUI.color = color;
+        GUI.DrawTexture(rect, _white);
+        GUI.color = previous;
+    }
+
+    void EnsureStyles()
+    {
+        if (_white == null)
+        {
+            _white = new Texture2D(1, 1);
+            _white.SetPixel(0, 0, Color.white);
+            _white.Apply();
+        }
+        if (_title != null) return;
+
+        GUIStyle Make(int size, FontStyle style, TextAnchor anchor) => new(GUI.skin.label)
+        {
+            fontSize = size,
+            fontStyle = style,
+            alignment = anchor,
+            wordWrap = true,
+            normal = { textColor = Color.white },
+        };
+        _title = Make(64, FontStyle.BoldAndItalic, TextAnchor.UpperLeft);
+        _heading = Make(30, FontStyle.Bold, TextAnchor.UpperLeft);
+        _text = Make(22, FontStyle.Normal, TextAnchor.MiddleLeft);
+        _paragraph = Make(22, FontStyle.Normal, TextAnchor.UpperLeft);
+        _textRight = Make(22, FontStyle.Normal, TextAnchor.MiddleRight);
+        _small = Make(18, FontStyle.Normal, TextAnchor.MiddleRight);
+        _small.normal.textColor = new Color(1f, 1f, 1f, 0.75f);
+        _centered = Make(22, FontStyle.Bold, TextAnchor.MiddleCenter);
+    }
+}

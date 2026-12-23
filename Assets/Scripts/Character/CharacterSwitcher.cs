@@ -19,7 +19,19 @@ public class CharacterSwitcher : MonoBehaviour
 
     // Name of the model currently worn, or null if it isn't one of Characters.
     public string CurrentName => Characters != null && _current >= 0 && _current < Characters.Length ? Characters[_current].name : null;
+    public int CurrentIndex => _current;
     public event System.Action Switched;
+
+    // The worn character's name: from the switcher when there is one, else from the avatar
+    // ("SuperHumanAvatar" -> "SuperHuman"). Works before the switcher has started.
+    public static string CurrentCharacter(GameObject player)
+    {
+        if (player.TryGetComponent<CharacterSwitcher>(out var switcher) && switcher.CurrentName != null)
+            return switcher.CurrentName;
+        if (player.TryGetComponent<Animator>(out var animator) && animator.avatar != null)
+            return animator.avatar.name.Replace("Avatar", "");
+        return null;
+    }
 
     Animator _animator;
     int _current = -1;
@@ -50,6 +62,11 @@ public class CharacterSwitcher : MonoBehaviour
     void Update()
     {
         if (Characters.Length < 2) return;
+        if (PauseMenu.IsOpen)
+        {
+            _held = 0f;
+            return;
+        }
 
         bool holding = Keyboard.current?.leftAltKey.isPressed == true || Gamepad.current?.leftShoulder.isPressed == true;
         if (!holding)

@@ -56,7 +56,15 @@ public class Health : MonoBehaviour
         Current = Mathf.Min(MaxHealth, Current + amount);
     }
 
-    void Respawn()
+    // Keeps the same fraction of health when the maximum changes.
+    public void SetMaxHealth(float max)
+    {
+        float fraction = MaxHealth > 0f ? Current / MaxHealth : 1f;
+        MaxHealth = max;
+        Current = fraction * max;
+    }
+
+    public void Respawn()
     {
         // CharacterController overrides position changes while enabled.
         var controller = GetComponent<CharacterController>();

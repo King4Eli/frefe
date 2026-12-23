@@ -102,6 +102,12 @@ public class SuperPowers : MonoBehaviour
 
     void Update()
     {
+        if (PauseMenu.IsOpen)
+        {
+            Firing = false;
+            return;
+        }
+
         var keyboard = Keyboard.current;
         var mouse = Mouse.current;
         var pad = Gamepad.current;

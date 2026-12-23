@@ -40,13 +40,14 @@ public class Stamina : MonoBehaviour
     };
 
     public float Current { get; private set; }
-    public float Max => Profile.MaxStamina;
+    public float Max => Profile.MaxStamina * _statMultiplier;
     public bool Exhausted { get; private set; }
 
     StarterAssetsInputs _input;
     SuperPowers _powers;
     CharacterSwitcher _switcher;
     CharacterProfile _profile;
+    float _statMultiplier = 1f;
     float _lastDrainTime = float.NegativeInfinity;
     float _shownFraction = 1f;
 
@@ -96,7 +97,7 @@ public class Stamina : MonoBehaviour
 
         if (drain > 0f && !Exhausted)
         {
-            Current = Mathf.Max(0f, Current - drain * Profile.DrainMultiplier * Time.deltaTime);
+            Current = Mathf.Max(0f, Current - drain * Profile.DrainMultiplier / _statMultiplier * Time.deltaTime);
             _lastDrainTime = Time.time;
             if (Current <= 0f)
                 Exhausted = true;
@@ -120,11 +121,17 @@ public class Stamina : MonoBehaviour
         Exhausted = false;
     }
 
+    // CharacterStats scales max stamina by Endurance and divides drain by it.
+    public void SetStatMultiplier(float multiplier)
+    {
+        float fraction = Max > 0f ? Current / Max : 1f;
+        _statMultiplier = multiplier;
+        Current = fraction * Max;
+    }
+
     CharacterProfile FindProfile()
     {
-        var name = _switcher != null ? _switcher.CurrentName : null;
-        if (name == null && TryGetComponent<Animator>(out var animator) && animator.avatar != null)
-            name = animator.avatar.name.Replace("Avatar", "");
+        var name = CharacterSwitcher.CurrentCharacter(gameObject);
         foreach (var profile in Characters)
             if (profile.Character == name)
                 return profile;
