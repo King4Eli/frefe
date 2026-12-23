@@ -1,0 +1,76 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 57e293ae3f611df45935875afb08c448, type: 3}
+  m_Name: CityMaterials
+  m_EditorClassIdentifier: Assembly-CSharp::Frefe.City.CityMaterials
+  asphalt: {fileID: 2100000, guid: f91608beb576b7e43be527718e78bb86, type: 2}
+  sidewalk: {fileID: 2100000, guid: 98191974c093dbe4ea275c1e5af232ea, type: 2}
+  concrete: {fileID: 2100000, guid: f1e2b19cb126c7b42bb5a0d2b6bc126d, type: 2}
+  paintWhite: {fileID: 2100000, guid: 1bc4efb3b7bc17a45a3b0d8855d20b63, type: 2}
+  paintYellow: {fileID: 2100000, guid: c3f755d8120450444925d000f3d63ee7, type: 2}
+  grass: {fileID: 2100000, guid: de0b3aa6172c37f429dc06399ef93901, type: 2}
+  hillGrass: {fileID: 2100000, guid: 4521233aac9d8d945a47d1fe1a0f6be0, type: 2}
+  rock: {fileID: 2100000, guid: de791521599218b4e9031010c2ef31b3, type: 2}
+  sand: {fileID: 2100000, guid: 337f9b2be1113f84e835a7749031cd42, type: 2}
+  water: {fileID: 2100000, guid: 1b43d1bc2a583ff4fb57bf68374bb81e, type: 2}
+  facades:
+  - {fileID: 2100000, guid: 3f6b533849c14db4299dfcb76c3399f6, type: 2}
+  - {fileID: 2100000, guid: cff752f423faca3458cc624920051e04, type: 2}
+  - {fileID: 2100000, guid: 18f2fb0fba0d98b4dba1a2aef2831638, type: 2}
+  - {fileID: 2100000, guid: fd94ac5725af8574f9c21c7a188acbb1, type: 2}
+  - {fileID: 2100000, guid: 0a1bcdb3c3569684a898c5fb96f1c56f, type: 2}
+  - {fileID: 2100000, guid: 3101bcfc2a21d2a40bda0e517da88909, type: 2}
+  - {fileID: 2100000, guid: da49ffa1defdd7b459e5f47e46fb53d2, type: 2}
+  storefront: {fileID: 2100000, guid: 8184109a9035c7b43baf23474e001b81, type: 2}
+  roof: {fileID: 2100000, guid: 2e6fed8d66b549249a779ce8ff0c938c, type: 2}
+  awnings:
+  - {fileID: 2100000, guid: 4142d11cdfe65b941ac1bc79b8070a1f, type: 2}
+  - {fileID: 2100000, guid: e2ee7b6b6edc7da488b1eb908519da83, type: 2}
+  - {fileID: 2100000, guid: c9eda83b502bd4d40b2415d4fb122113, type: 2}
+  - {fileID: 2100000, guid: afb9be3456db78d438e208e9bf49607b, type: 2}
+  metal: {fileID: 2100000, guid: bb10d33c3ee32d947b7c91a4c07dbef5, type: 2}
+  lampHead: {fileID: 2100000, guid: 30672d8cd854350459d6f700274a6953, type: 2}
+  palmTrunk: {fileID: 2100000, guid: 2f99ef90b7b52c446bb599a357fafb53, type: 2}
+  palmLeaf: {fileID: 2100000, guid: 2a90e5ba41a60cd42869aa0316dcbd84, type: 2}
+  treeLeaf: {fileID: 2100000, guid: 89e1c56f104917c41937c68d7bfd8425, type: 2}
+  signalHousing: {fileID: 2100000, guid: 59c0344f5529f3f428dccad21c245e16, type: 2}
+  bulbRed: {fileID: 2100000, guid: bee8be0295ffe57479c47173cda165fa, type: 2}
+  bulbYellow: {fileID: 2100000, guid: 2427a7fd4461b4241a2c1ff590a226ec, type: 2}
+  bulbGreen: {fileID: 2100000, guid: b24ac0a4b6928974288cb4c04acd081c, type: 2}
+  carPaints:
+  - {fileID: 2100000, guid: e20b5768d183a1448bc591ca966b161e, type: 2}
+  - {fileID: 2100000, guid: 0cdf51477e01fc044b8d85e8006ea053, type: 2}
+  - {fileID: 2100000, guid: af094a3fb95ef184dbdf4d0e1173b6a7, type: 2}
+  - {fileID: 2100000, guid: 5fe26436f11cb2848873c982f27328e8, type: 2}
+  - {fileID: 2100000, guid: a655a6c466c11aa438bc57ef7c110fdc, type: 2}
+  - {fileID: 2100000, guid: fed570a4634228c4db3da40e4eac909f, type: 2}
+  - {fileID: 2100000, guid: d5327f5771a051d4a9951829a6129b23, type: 2}
+  carGlass: {fileID: 2100000, guid: fb40144d22eec80449cb1759ea96b44e, type: 2}
+  tire: {fileID: 2100000, guid: 7ac5cd5ccc1951947bc3615c38dfb096, type: 2}
+  taillight: {fileID: 2100000, guid: 8041da9f257715140bb3b92f5237fcdd, type: 2}
+  mapLand: {fileID: 2100000, guid: 38569e57d491ce34d82506e9020201d1, type: 2}
+  mapRoad: {fileID: 2100000, guid: a58db8392f2b12d40aa27a846e3fb140, type: 2}
+  mapBlock: {fileID: 2100000, guid: 99361bf9eba8ff6448513074cd27e46e, type: 2}
+  mapBuilding: {fileID: 2100000, guid: 84879fa87bc1d064b895fe6dfd61c252, type: 2}
+  mapPark: {fileID: 2100000, guid: 0669d748c236aaa498e4046eba85f511, type: 2}
+  mapBeach: {fileID: 2100000, guid: 8695fa660f55e434eafd96873eb5bc1e, type: 2}
+  mapWater: {r: 0.24, g: 0.36, b: 0.45, a: 1}
+  asphaltTile: 8
+  sidewalkTile: 2
+  grassTile: 4
+  hillTile: 45
+  rockTile: 10
+  sandTile: 5
+  waterTile: 18
+  roofTile: 4
+  facadeTile: {x: 12, y: 14}
+  storefrontTile: {x: 24, y: 4.5}
