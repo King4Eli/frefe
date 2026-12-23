@@ -82,10 +82,10 @@ public static class CityTextures
 
     public static Color HillGrass(float u, float v)
     {
-        float n = Fbm(u, v, 4, 5, 6), m = Fbm(u, v, 16, 3, 7);
+        float n = Fbm(u, v, 2, 6, 6), m = Fbm(u, v, 8, 4, 7);
         var dry = Color.Lerp(new Color(0.47f, 0.43f, 0.29f), new Color(0.56f, 0.5f, 0.35f), m);
         var scrub = new Color(0.26f, 0.3f, 0.16f);
-        return Color.Lerp(dry, scrub, Mathf.SmoothStep(0, 1, (n - 0.45f) * 4f));
+        return Color.Lerp(dry, scrub, Mathf.SmoothStep(0, 1, (n - 0.4f) * 2f) * 0.6f);
     }
 
     public static Color Rock(float u, float v)

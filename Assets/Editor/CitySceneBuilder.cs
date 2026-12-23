@@ -59,6 +59,7 @@ public static class CitySceneBuilder
 
         var city = new GameObject("City").AddComponent<CityGenerator>();
         city.materials = mats;
+        city.prefabs = AssetDatabase.LoadAssetAtPath<CityPrefabs>(Root + "/CityPrefabs.asset");
         city.mapLayer = MapLayer;
 
         // Player on the sidewalk next to the central intersection, looking up the avenue.
@@ -113,6 +114,12 @@ public static class CitySceneBuilder
         if (AssetDatabase.IsValidFolder(OldSample)) AssetDatabase.DeleteAsset(OldSample);
         AssetDatabase.SaveAssets();
         Debug.Log("City scene built: " + ScenePath);
+    }
+
+    public static void ImportBuildAndPlayer()
+    {
+        CityAssetImporter.Run();
+        BuildAndPlayer();
     }
 
     public static void BuildAndPlayer()

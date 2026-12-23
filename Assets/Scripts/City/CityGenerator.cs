@@ -11,6 +11,7 @@ namespace Frefe.City
     public class CityGenerator : MonoBehaviour
     {
         public CityMaterials materials;
+        public CityPrefabs prefabs;
         public int seed = 1337;
         [Min(2)] public int blocks = 8;
         public float blockSize = 64f;
@@ -35,7 +36,7 @@ namespace Frefe.City
         float[] lines;
         System.Random rng;
         ChunkedMeshes city, terrain, map;
-        Transform colliders;
+        Transform colliders, buildingRoot;
         Material water;
         Material[,] bulbs;
         readonly HashSet<int> palmAvenues = new() { 2, 4, 6 };
@@ -57,6 +58,7 @@ namespace Frefe.City
             terrain = new ChunkedMeshes(800f);
             map = new ChunkedMeshes(100000f);
             colliders = Child("Colliders");
+            buildingRoot = Child("Props");
 
             water = new Material(materials.water);
             bulbs = new Material[2, 3];
@@ -255,6 +257,28 @@ namespace Frefe.City
 
         void Buildings(float x0, float x1, float z0, float z1, float t)
         {
+            // Imported NYC buildings are block-sized, so they take a whole block or half of one.
+            if (prefabs && prefabs.buildings.Length > 0 && t > 0.15f && t < 0.8f && Chance(prefabs.buildingChance))
+            {
+                float maxH = Mathf.Lerp(30f, 150f, t);
+                if (Chance(0.5f))
+                {
+                    if (PrefabBuilding(x0, x1, z0, z1, new[] { true, true, true, true }, maxH)) return;
+                }
+                else
+                {
+                    bool alongX = Chance(0.5f);
+                    float mx = (x0 + x1) / 2, mz = (z0 + z1) / 2;
+                    var halves = alongX
+                        ? new[] { (x0, mx - 0.6f, z0, z1, new[] { true, true, false, true }), (mx + 0.6f, x1, z0, z1, new[] { true, true, true, false }) }
+                        : new[] { (x0, x1, z0, mz - 0.6f, new[] { true, false, true, true }), (x0, x1, mz + 0.6f, z1, new[] { false, true, true, true }) };
+                    foreach (var (hx0, hx1, hz0, hz1, street) in halves)
+                        if (!PrefabBuilding(hx0, hx1, hz0, hz1, street, maxH))
+                            Building(hx0, hx1, hz0, hz1, t, street);
+                    return;
+                }
+            }
+
             int nx, nz;
             if (t > 0.6f) { nx = rng.Next(1, 3); nz = rng.Next(1, 3); }
             else if (t > 0.3f) { nx = 2; nz = rng.Next(2, 4); }
@@ -363,6 +387,48 @@ namespace Frefe.City
             }
         }
 
+        // Drops an imported building into the lot, facing a street, scaled to fill it. False if none fits.
+        bool PrefabBuilding(float x0, float x1, float z0, float z1, bool[] street, float maxHeight)
+        {
+            var set = prefabs.buildings;
+            if (set.Length == 0) return false;
+            // Facing yaw for each street side (prefab fronts face -Z): -z, +z, +x, -x
+            float[] yaws = { 0f, 180f, -90f, 90f };
+            float lw = x1 - x0, ld = z1 - z0;
+            for (int attempt = 0; attempt < 16; attempt++)
+            {
+                var b = set[rng.Next(set.Length)];
+                if (!b.prefab) continue;
+                int side = rng.Next(4);
+                for (int k = 0; k < 4 && !street[side]; k++) side = (side + 1) % 4;
+                bool turned = side >= 2;
+                float w = turned ? b.size.z : b.size.x, d = turned ? b.size.x : b.size.z;
+                float s = Mathf.Min(lw / w, ld / d) * 0.97f;
+                if (s < 0.4f || s > 1.6f || b.size.y * s > maxHeight) continue;
+                var c = new Vector3((x0 + x1) / 2, curb, (z0 + z1) / 2);
+                var go = Instantiate(b.prefab, c, Quaternion.Euler(0, yaws[side], 0), buildingRoot);
+                go.transform.localScale = Vector3.one * s;
+                map.Get(materials.mapBuilding, c).Flat(c.x - w * s / 2, c.x + w * s / 2, c.z - d * s / 2, c.z + d * s / 2, mapHeight + 0.25f, 1f);
+                return true;
+            }
+            return false;
+        }
+
+        bool PrefabTree(Vector3 p)
+        {
+            if (!prefabs || prefabs.trees.Length == 0) return false;
+            var go = Instantiate(prefabs.trees[rng.Next(prefabs.trees.Length)], p, Quaternion.Euler(0, Rand(0, 360), 0), buildingRoot);
+            go.transform.localScale = Vector3.one * Rand(0.8f, 1.2f);
+            return true;
+        }
+
+        GameObject SpawnCar(Transform parent)
+        {
+            if (prefabs && prefabs.cars.Length > 0 && Chance(prefabs.carChance))
+                return Instantiate(prefabs.cars[rng.Next(prefabs.cars.Length)], parent);
+            return CarFactory.Spawn(materials, rng, parent);
+        }
+
         void Parapet(float x0, float x1, float z0, float z1, float y, Vector3 chunk)
         {
             var b = city.Get(materials.concrete, chunk);
@@ -398,7 +464,7 @@ namespace Frefe.City
             {
                 var p = new Vector3(Rand(x0 + 3, x1 - 3), curb, Rand(z0 + 3, z1 - 3));
                 if (Mathf.Abs(p.x - c.x) < 4f || Mathf.Abs(p.z - c.z) < 4f) continue;
-                if (Chance(0.3f)) Palm(p); else Tree(p);
+                if (Chance(0.3f)) Palm(p); else if (!PrefabTree(p)) Tree(p);
             }
             map.Get(m.mapPark, c).Flat(x0, x1, z0, z1, mapHeight + 0.3f, 1f);
         }
@@ -415,7 +481,7 @@ namespace Frefe.City
                 {
                     city.Get(m.paintWhite, c).Flat(x - 0.06f, x + 0.06f, row - 2.6f, row + 2.6f, curb + 0.025f, 1f);
                     if (!Chance(0.6f)) continue;
-                    var car = CarFactory.Spawn(m, rng, parked);
+                    var car = SpawnCar(parked);
                     car.transform.SetPositionAndRotation(new Vector3(x + 1.4f, curb + 0.01f, row), Quaternion.Euler(0, row < c.z ? 0 : 180, 0));
                 }
             }
@@ -576,7 +642,7 @@ namespace Frefe.City
                 for (int k = 0; k < carsPerLane; k++)
                 {
                     if (!Chance(0.75f)) continue;
-                    var go = CarFactory.Spawn(materials, rng, parent);
+                    var go = SpawnCar(parent);
                     var rb = go.AddComponent<Rigidbody>();
                     rb.isKinematic = true;
                     rb.interpolation = RigidbodyInterpolation.None;
