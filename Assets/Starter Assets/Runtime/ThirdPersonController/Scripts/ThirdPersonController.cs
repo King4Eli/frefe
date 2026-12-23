@@ -75,6 +75,9 @@ namespace StarterAssets
         [Tooltip("For locking the camera position on all axis")]
         public bool LockCameraPosition = false;
 
+        // set while another component (e.g. SuperPowers) drives movement; the camera still rotates
+        [HideInInspector] public bool Flying = false;
+
         // cinemachine
         private float _cinemachineTargetYaw;
         private float _cinemachineTargetPitch;
@@ -155,6 +158,13 @@ namespace StarterAssets
         private void Update()
         {
             _hasAnimator = TryGetComponent(out _animator);
+
+            if (Flying)
+            {
+                // fall from rest once flight ends
+                _verticalVelocity = 0f;
+                return;
+            }
 
             JumpAndGravity();
             GroundedCheck();

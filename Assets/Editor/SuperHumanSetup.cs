@@ -78,6 +78,9 @@ public static class SuperHumanSetup
             Object.DestroyImmediate(instance);
 
             root.GetComponent<Animator>().avatar = avatar;
+            if (!root.TryGetComponent<SuperPowers>(out var powers))
+                powers = root.AddComponent<SuperPowers>();
+            powers.LaserMaterial = LaserMaterial(lit);
             PrefabUtility.SaveAsPrefabAsset(root, PlayerPrefab);
             Debug.Log("SuperHuman: skin applied to PlayerArmature");
         }
@@ -85,6 +88,22 @@ public static class SuperHumanSetup
         {
             PrefabUtility.UnloadPrefabContents(root);
         }
+    }
+
+    // A saved material keeps the unlit shader in builds, where Shader.Find can't load stripped shaders.
+    static Material LaserMaterial(Shader fallback)
+    {
+        var path = $"{Dir}/SH_Laser.mat";
+        var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+        if (mat == null)
+        {
+            mat = new Material(Shader.Find("Universal Render Pipeline/Unlit") ?? fallback);
+            AssetDatabase.CreateAsset(mat, path);
+        }
+        mat.SetColor("_BaseColor", new Color(1f, 0.1f, 0.05f) * 4f);
+        EditorUtility.SetDirty(mat);
+        AssetDatabase.SaveAssets();
+        return mat;
     }
 
     // Batch-mode entry: apply the skin, then build the Windows player.
