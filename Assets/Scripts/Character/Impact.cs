@@ -8,6 +8,7 @@ using UnityEngine;
 public static class Impact
 {
     static readonly Collider[] Overlaps = new Collider[256];
+    static readonly RaycastHit[] Hits = new RaycastHit[32];
     static readonly HashSet<Object> Struck = new();
     static Material _unlit;
 
@@ -43,6 +44,23 @@ public static class Impact
         var health = hit.collider.GetComponentInParent<Health>();
         if (health != null)
             health.TakeDamage(damage);
+    }
+
+    // Nearest hit along the ray between minDistance and maxDistance, skipping ignore and its children.
+    public static bool Raycast(Ray ray, float minDistance, float maxDistance, Transform ignore, out RaycastHit nearest)
+    {
+        nearest = default;
+        int count = Physics.RaycastNonAlloc(ray, Hits, maxDistance, ~0, QueryTriggerInteraction.Ignore);
+        float best = float.MaxValue;
+        for (int i = 0; i < count; i++)
+        {
+            var hit = Hits[i];
+            if (hit.distance < minDistance || hit.distance >= best) continue;
+            if (ignore != null && hit.transform.IsChildOf(ignore)) continue;
+            best = hit.distance;
+            nearest = hit;
+        }
+        return best < float.MaxValue;
     }
 
     // Traffic drives on a kinematic body; hand it to physics so it can be thrown.

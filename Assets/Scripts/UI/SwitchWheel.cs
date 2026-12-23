@@ -2,8 +2,6 @@ using System.Collections;
 using StarterAssets;
 using UnityEngine;
 using UnityEngine.InputSystem;
-using UnityEngine.Rendering;
-using UnityEngine.Rendering.Universal;
 
 // GTA V style character switch. Hold Left Alt (pad d-pad down): time slows, the world drains of
 // colour and a wheel of characters appears. Move the mouse (or a stick / WASD) toward one and
@@ -36,6 +34,7 @@ public class SwitchWheel : MonoBehaviour
         ("Hulk", new Color(0.3f, 0.75f, 0.25f)),
         ("Armature", new Color(0.95f, 0.55f, 0.15f)),
         ("Flash", new Color(0.9f, 0.15f, 0.1f)),
+        ("Human", new Color(0.65f, 0.4f, 0.9f)),
     };
 
     const float RefHeight = 1080f, WheelRadius = 230f, TileSize = 170f;
@@ -45,7 +44,7 @@ public class SwitchWheel : MonoBehaviour
     StarterAssetsInputs _input;
     Transform _cameraTarget;
     Vector3 _cameraTargetLocal;
-    Volume _volume;
+    Desaturation _desaturation;
 
     bool _wheelOpen, _skyCam;
     int _selected;
@@ -58,7 +57,8 @@ public class SwitchWheel : MonoBehaviour
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void AttachToPlayers()
     {
-        foreach (var player in FindObjectsByType<CharacterSwitcher>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
+        // Search for the controller: CharacterSwitcher may not be attached yet, and RequireComponent adds it.
+        foreach (var player in FindObjectsByType<ThirdPersonController>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
             if (!player.TryGetComponent<SwitchWheel>(out _))
                 player.gameObject.AddComponent<SwitchWheel>();
     }
@@ -73,7 +73,7 @@ public class SwitchWheel : MonoBehaviour
             _cameraTarget = thirdPerson.CinemachineCameraTarget.transform;
             _cameraTargetLocal = _cameraTarget.localPosition;
         }
-        _volume = CreateDesaturation();
+        _desaturation = new Desaturation(transform);
     }
 
     void OnDestroy()
@@ -83,30 +83,12 @@ public class SwitchWheel : MonoBehaviour
             Busy = false;
     }
 
-    // Grey, darkened, vignetted world while switching. Needs post-processing on the camera.
-    Volume CreateDesaturation()
-    {
-        var profile = ScriptableObject.CreateInstance<VolumeProfile>();
-        var color = profile.Add<ColorAdjustments>(true);
-        color.saturation.Override(-85f);
-        color.postExposure.Override(-0.4f);
-        profile.Add<Vignette>(true).intensity.Override(0.35f);
-
-        var holder = new GameObject("SwitchWheelFX");
-        holder.transform.SetParent(transform, false);
-        var volume = holder.AddComponent<Volume>();
-        volume.isGlobal = true;
-        volume.priority = 100f;
-        volume.profile = profile;
-        volume.weight = 0f;
-        return volume;
-    }
-
     void Update()
     {
-        _volume.weight = Mathf.MoveTowards(_volume.weight, _wheelOpen || _skyCam ? 1f : 0f, Time.unscaledDeltaTime * 4f);
+        _desaturation.Fade(_wheelOpen || _skyCam);
 
-        if (_skyCam || PauseMenu.IsOpen || _switcher.Characters == null || _switcher.Characters.Length < 2) return;
+        if (_skyCam || PauseMenu.IsOpen || WeaponWheel.IsOpen) return;
+        if (_switcher.Characters == null || _switcher.Characters.Length < 2) return;
 
         bool holding = Keyboard.current?.leftAltKey.isPressed == true || Gamepad.current?.dpad.down.isPressed == true;
         if (holding && !_wheelOpen)

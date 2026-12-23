@@ -23,6 +23,12 @@ public class PauseMenu : MonoBehaviour
         ("Sprint", "Left Shift  /  Left trigger"),
         ("Switch character", "Hold Left Alt + mouse  /  Hold d-pad down"),
         ("Pause menu", "Esc  /  Start"),
+        ("# HUMAN", ""),
+        ("Weapon wheel", "Hold Tab + mouse  /  Hold left bumper"),
+        ("Quick select", "1 - 6"),
+        ("Aim", "Hold right mouse  /  Right bumper"),
+        ("Fire / punch / throw", "Left mouse  /  Right trigger"),
+        ("Reload", "R  /  X"),
     };
 
     // Right column: each character's powers.
@@ -89,7 +95,7 @@ public class PauseMenu : MonoBehaviour
 
     void Update()
     {
-        if (SwitchWheel.Busy) return;
+        if (SwitchWheel.Busy || WeaponWheel.IsOpen) return;
 
         var keyboard = Keyboard.current;
         var pad = Gamepad.current;
@@ -342,6 +348,7 @@ public class PauseMenu : MonoBehaviour
         if (TryGetComponent<SuperPowers>(out var super) && super.Active) powers.Add(SuperPowers.Summary);
         if (TryGetComponent<HulkPowers>(out var hulk) && hulk.Active) powers.Add(HulkPowers.Summary);
         if (TryGetComponent<FlashPowers>(out var flash) && flash.Active) powers.Add(FlashPowers.Summary);
+        if (TryGetComponent<Weapons>(out var weapons) && weapons.Active) powers.Add(Weapons.Summary);
         return powers.Count > 0 ? string.Join(" ", powers) : "None.";
     }
 

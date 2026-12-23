@@ -38,6 +38,12 @@ public class CharacterBuild : MonoBehaviour
             Character = "Flash", Scale = 1f, ChestScale = 0.95f, ArmScale = 1f, HeadScale = 1f,
             Colors = new[] { new Color(0.8f, 0.07f, 0.05f), new Color(0.85f, 0.1f, 0.05f), new Color(0.7f, 0.06f, 0.04f) },
         },
+        new()
+        {
+            // Everyday clothes: bare arms, dark jacket, jeans.
+            Character = "Human",
+            Colors = new[] { new Color(0.8f, 0.6f, 0.47f), new Color(0.14f, 0.16f, 0.2f), new Color(0.16f, 0.24f, 0.42f) },
+        },
     };
 
     Animator _animator;

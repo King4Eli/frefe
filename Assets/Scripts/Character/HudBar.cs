@@ -8,6 +8,14 @@ public static class HudBar
 
     static Texture2D _white;
 
+    // Space under the given number of bars, in screen pixels, for extra HUD lines like ammo.
+    public static Rect Below(int rows, float height)
+    {
+        float scale = Screen.height / RefHeight;
+        return new Rect(Screen.width - (Width + Margin) * scale, (Margin + rows * (Height + Gap) + 2f) * scale,
+            Width * scale, height * scale);
+    }
+
     // trailing: a lighter strip showing a recently lost amount draining down to fraction.
     public static void Draw(int row, float fraction, float trailing, Color fill)
     {
