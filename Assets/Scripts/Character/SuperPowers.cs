@@ -9,6 +9,11 @@ using UnityEngine.InputSystem;
 [RequireComponent(typeof(ThirdPersonController))]
 public class SuperPowers : MonoBehaviour
 {
+    public const string Summary = "Flight and laser eyes.";
+
+    [Tooltip("Characters who have these powers; empty means everyone")]
+    public string[] Characters = { "SuperHuman", "Armature" };
+
     [Header("Flight")]
     public float FlySpeed = 12f;
     public float BoostSpeed = 35f;
@@ -28,10 +33,12 @@ public class SuperPowers : MonoBehaviour
     [Tooltip("Left eye offset from the head bone (x is mirrored for the right eye). Used when the model has no eye bones")]
     public Vector3 EyeOffset = new(0.035f, 0.08f, 0.1f);
 
+    public bool Active { get; private set; } = true;
     public bool Flying { get; private set; }
     public bool Firing { get; private set; }
 
     ThirdPersonController _thirdPerson;
+    CharacterSwitcher _switcher;
     CharacterController _controller;
     StarterAssetsInputs _input;
     Animator _animator;
@@ -84,6 +91,26 @@ public class SuperPowers : MonoBehaviour
         _impactLight.range = 4f;
         _impactLight.intensity = 6f;
         _impactLight.enabled = false;
+
+        if (TryGetComponent(out _switcher))
+            _switcher.Switched += RefreshActive;
+        RefreshActive();
+    }
+
+    void OnDestroy()
+    {
+        if (_switcher != null)
+            _switcher.Switched -= RefreshActive;
+    }
+
+    void RefreshActive()
+    {
+        Active = CharacterSwitcher.IsWorn(gameObject, Characters);
+        if (!Active)
+        {
+            SetFlying(false);
+            Firing = false;
+        }
     }
 
     // Called again by CharacterSwitcher whenever the model changes.
@@ -102,7 +129,7 @@ public class SuperPowers : MonoBehaviour
 
     void Update()
     {
-        if (PauseMenu.IsOpen)
+        if (PauseMenu.IsOpen || !Active)
         {
             Firing = false;
             return;

@@ -19,11 +19,13 @@ public class PauseMenu : MonoBehaviour
         ("Look", "Mouse  /  Right stick"),
         ("Jump", "Space  /  A"),
         ("Sprint", "Left Shift  /  Left trigger"),
-        ("Take off", "Jump in mid-air, or F  /  Y"),
+        ("Take off (flyers)", "Jump in mid-air, or F  /  Y"),
         ("Fly up / down", "Space / Ctrl or C  /  A / B"),
         ("Boost while flying", "Left Shift  /  Left trigger"),
         ("Land", "Fly down onto the ground, or F  /  Y"),
         ("Laser eyes", "Hold left mouse button  /  Right trigger"),
+        ("Hulk: super leap", "Hold Space, then release  /  Hold A"),
+        ("Hulk: thunder slam", "Left mouse button  /  Right trigger"),
         ("Switch character", "Hold Left Alt  /  Left bumper"),
         ("Pause menu", "Esc  /  Start"),
     };
@@ -321,6 +323,14 @@ public class PauseMenu : MonoBehaviour
         DrawCharacterInfo(info);
     }
 
+    string PowersLine()
+    {
+        var powers = new System.Collections.Generic.List<string>();
+        if (TryGetComponent<SuperPowers>(out var super) && super.Active) powers.Add(SuperPowers.Summary);
+        if (TryGetComponent<HulkPowers>(out var hulk) && hulk.Active) powers.Add(HulkPowers.Summary);
+        return powers.Count > 0 ? string.Join(" ", powers) : "None.";
+    }
+
     void DrawCharacterInfo(Rect area)
     {
         float x = area.x + 24f, w = area.width - 48f, y = area.y + 20f;
@@ -329,8 +339,9 @@ public class PauseMenu : MonoBehaviour
         if (_row == 0)
         {
             GUI.Label(new Rect(x, y, w, 40f), "CHARACTER", _heading);
-            GUI.Label(new Rect(x, y + 50f, w, 120f),
-                "Choose who to play as. Every character keeps their own stat spread.\n\nIn game, hold Left Alt to switch.", _paragraph);
+            GUI.Label(new Rect(x, y + 50f, w, 220f),
+                $"Choose who to play as. Every character keeps their own stat spread.\n\nPowers: {PowersLine()}\n\nIn game, hold Left Alt to switch.",
+                _paragraph);
         }
         else if (_row < ResetRow && _stats != null)
         {
@@ -394,15 +405,15 @@ public class PauseMenu : MonoBehaviour
     void DrawControlsTab(Rect area)
     {
         Fill(area, Panel);
-        float y = area.y + 16f;
+        float y = area.y + 12f;
         for (int i = 0; i < Controls.Length; i++)
         {
-            var row = new Rect(area.x + 10f, y, area.width - 20f, 46f);
+            var row = new Rect(area.x + 10f, y, area.width - 20f, 40f);
             if (i % 2 == 0) Fill(row, new Color(1f, 1f, 1f, 0.05f));
             _text.normal.textColor = _textRight.normal.textColor = Color.white;
             GUI.Label(new Rect(row.x + 16f, row.y, row.width, row.height), Controls[i].action, _text);
             GUI.Label(new Rect(row.x, row.y, row.width - 16f, row.height), Controls[i].keys, _textRight);
-            y += 50f;
+            y += 44f;
         }
     }
 

@@ -33,6 +33,10 @@ public class CharacterSwitcher : MonoBehaviour
         return null;
     }
 
+    // Whether the worn character is one of characters; an empty list means everyone.
+    public static bool IsWorn(GameObject player, string[] characters) =>
+        characters == null || characters.Length == 0 || System.Array.IndexOf(characters, CurrentCharacter(player)) >= 0;
+
     Animator _animator;
     int _current = -1;
     float _held;

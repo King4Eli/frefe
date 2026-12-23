@@ -10,6 +10,8 @@ public class Health : MonoBehaviour
     [Tooltip("Health regained per second after not taking damage for RegenDelay seconds")]
     public float RegenRate = 5f;
     public float RegenDelay = 4f;
+    [Tooltip("Scales incoming damage; tough characters set this below 1")]
+    public float DamageMultiplier = 1f;
 
     public float Current { get; private set; }
     public bool IsDead => Current <= 0f;
@@ -44,7 +46,7 @@ public class Health : MonoBehaviour
     public void TakeDamage(float amount)
     {
         if (amount <= 0f || IsDead) return;
-        Current = Mathf.Max(0f, Current - amount);
+        Current = Mathf.Max(0f, Current - amount * DamageMultiplier);
         _lastDamageTime = Time.time;
         if (IsDead)
             Respawn();

@@ -37,6 +37,7 @@ public class Stamina : MonoBehaviour
     {
         new() { Character = "SuperHuman", MaxStamina = 150f, DrainMultiplier = 0.5f, RegenMultiplier = 1.5f },
         new() { Character = "Armature", MaxStamina = 100f, DrainMultiplier = 1.5f, RegenMultiplier = 1f },
+        new() { Character = "Hulk", MaxStamina = 120f, DrainMultiplier = 1.2f, RegenMultiplier = 1.3f },
     };
 
     public float Current { get; private set; }
@@ -113,6 +114,17 @@ public class Stamina : MonoBehaviour
             _input.sprint = false;
 
         _shownFraction = Mathf.MoveTowards(_shownFraction, Current / Max, Time.deltaTime * 0.5f);
+    }
+
+    // One-off cost for an action (leap, smash); false if there isn't enough stamina for it.
+    public bool TrySpend(float amount)
+    {
+        float cost = amount * Profile.DrainMultiplier / _statMultiplier;
+        if (Exhausted || Current < cost) return false;
+        Current -= cost;
+        _lastDrainTime = Time.time;
+        if (Current <= 0f) Exhausted = true;
+        return true;
     }
 
     public void Refill()
