@@ -4,7 +4,7 @@
 PlayerSettings:
   m_ObjectHideFlags: 0
   serializedVersion: 30
-  productGUID: 558b404924c3a0348b1a45988796d676
+  productGUID: e5bbd065bdff0f14bb55628ba4e75169
   AndroidProfiler: 0
   AndroidFilterTouchesWhenObscured: 0
   AndroidEnableSustainedPerformanceMode: 0
@@ -13,7 +13,7 @@ PlayerSettings:
   useOnDemandResources: 0
   accelerometerFrequency: 60
   companyName: DefaultCompany
-  productName: naruthur
+  productName: frefe
   defaultCursor: {fileID: 0}
   cursorHotspot: {x: 0, y: 0}
   m_SplashScreenBackgroundColor: {r: 0.13725491, g: 0.12156863, b: 0.1254902, a: 1}
@@ -170,9 +170,9 @@ PlayerSettings:
   androidMaxAspectRatio: 2.4
   androidMinAspectRatio: 1
   applicationIdentifier:
-    Android: com.UnityTechnologies.com.unity.template.urpblank
-    Standalone: com.Unity-Technologies.com.unity.template.urp-blank
-    iPhone: com.Unity-Technologies.com.unity.template.urp-blank
+    Android: com.DefaultCompany.frefe
+    Standalone: com.DefaultCompany.frefe
+    iPhone: com.DefaultCompany.frefe
   buildNumber:
     Standalone: 0
     VisionOS: 0
@@ -835,7 +835,7 @@ PlayerSettings:
   webEnableSubmoduleStrippingCompatibility: 0
   webProgressiveAssetLoading: 0
   scriptingDefineSymbols:
-    Standalone: SENTIS_ANALYTICS_ENABLED
+    Standalone: SENTIS_ANALYTICS_ENABLED;APP_UI_EDITOR_ONLY
   additionalCompilerArguments: {}
   platformArchitecture: {}
   scriptingBackend:
@@ -858,14 +858,14 @@ PlayerSettings:
   editorAssembliesCompatibilityLevel: 1
   m_RenderingPath: 1
   m_MobileRenderingPath: 1
-  metroPackageName: naruthur
+  metroPackageName: frefe
   metroPackageVersion: 
   metroCertificatePath: 
   metroCertificatePassword: 
   metroCertificateSubject: 
   metroCertificateIssuer: 
   metroCertificateNotAfter: 0000000000000000
-  metroApplicationDescription: naruthur
+  metroApplicationDescription: frefe
   wsaImages: {}
   metroTileShortName: 
   metroTileShowName: 0
@@ -936,10 +936,10 @@ PlayerSettings:
   activeInputHandler: 1
   windowsGamepadBackendHint: 0
   enableDirectStorage: 0
-  cloudProjectId: 35c33c9f-aad6-46c2-a10b-67b6659c03a8
+  cloudProjectId: ac31fd68-f5aa-484a-9cce-5dc7076c3308
   framebufferDepthMemorylessMode: 0
   qualitySettingsNames: []
-  projectName: naruthur
+  projectName: My project 2026-12-23_00-58-00
   organizationId: toballz
   cloudEnabled: 0
   legacyClampBlendShapeWeights: 0
