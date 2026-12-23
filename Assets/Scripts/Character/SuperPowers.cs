@@ -135,9 +135,11 @@ public class SuperPowers : MonoBehaviour
             return;
         }
 
-        var keyboard = Keyboard.current;
-        var mouse = Mouse.current;
-        var pad = Gamepad.current;
+        // While switching, flight carries on but takes no input.
+        bool switching = SwitchWheel.Busy;
+        var keyboard = switching ? null : Keyboard.current;
+        var mouse = switching ? null : Mouse.current;
+        var pad = switching ? null : Gamepad.current;
 
         bool togglePressed = keyboard?.fKey.wasPressedThisFrame == true || pad?.buttonNorth.wasPressedThisFrame == true;
         bool jumpPressed = keyboard?.spaceKey.wasPressedThisFrame == true || pad?.buttonSouth.wasPressedThisFrame == true;

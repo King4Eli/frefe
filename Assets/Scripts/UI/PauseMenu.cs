@@ -26,7 +26,7 @@ public class PauseMenu : MonoBehaviour
         ("Laser eyes", "Hold left mouse button  /  Right trigger"),
         ("Hulk: super leap", "Hold Space, then release  /  Hold A"),
         ("Hulk: thunder slam", "Left mouse button  /  Right trigger"),
-        ("Switch character", "Hold Left Alt  /  Left bumper"),
+        ("Switch character", "Hold Left Alt + mouse, release  /  Hold d-pad down"),
         ("Pause menu", "Esc  /  Start"),
     };
 
@@ -77,6 +77,8 @@ public class PauseMenu : MonoBehaviour
 
     void Update()
     {
+        if (SwitchWheel.Busy) return;
+
         var keyboard = Keyboard.current;
         var pad = Gamepad.current;
 

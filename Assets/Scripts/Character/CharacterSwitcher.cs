@@ -2,20 +2,16 @@ using System.Collections.Generic;
 using System.Linq;
 using StarterAssets;
 using UnityEngine;
-using UnityEngine.InputSystem;
 
-// Hold Left Alt (pad left shoulder) to swap the player's model for the next humanoid character.
-// Does nothing when only one character is available.
+// Swaps the player's model between humanoid characters; SwitchWheel is the in-game way to pick one.
 [RequireComponent(typeof(Animator))]
 public class CharacterSwitcher : MonoBehaviour
 {
     public const string CharactersFolder = "Assets/Characters";
     public const string MannequinPath = "Assets/Starter Assets/Runtime/ThirdPersonController/Character/Models/Armature.fbx";
 
-    [Tooltip("Humanoid model assets to cycle through")]
+    [Tooltip("Humanoid model assets the player can switch between")]
     public GameObject[] Characters;
-    [Tooltip("Seconds Left Alt must be held to switch")]
-    public float HoldTime = 0.5f;
 
     // Name of the model currently worn, or null if it isn't one of Characters.
     public string CurrentName => Characters != null && _current >= 0 && _current < Characters.Length ? Characters[_current].name : null;
@@ -39,8 +35,6 @@ public class CharacterSwitcher : MonoBehaviour
 
     Animator _animator;
     int _current = -1;
-    float _held;
-    bool _waitForRelease;
     List<GameObject> _skin;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -61,42 +55,6 @@ public class CharacterSwitcher : MonoBehaviour
         Characters = (Characters ?? new GameObject[0]).Where(c => AvatarOf(c) != null).ToArray();
         _current = System.Array.FindIndex(Characters, c => AvatarOf(c) == _animator.avatar);
         _skin = FindCurrentSkin();
-    }
-
-    void Update()
-    {
-        if (Characters.Length < 2) return;
-        if (PauseMenu.IsOpen)
-        {
-            _held = 0f;
-            return;
-        }
-
-        bool holding = Keyboard.current?.leftAltKey.isPressed == true || Gamepad.current?.leftShoulder.isPressed == true;
-        if (!holding)
-        {
-            _held = 0f;
-            _waitForRelease = false;
-            return;
-        }
-        if (_waitForRelease) return;
-
-        _held += Time.deltaTime;
-        if (_held >= HoldTime)
-        {
-            Switch((_current + 1) % Characters.Length);
-            _waitForRelease = true;
-        }
-    }
-
-    void OnGUI()
-    {
-        if (Characters.Length < 2 || _held <= 0f || _waitForRelease) return;
-        var next = Characters[(_current + 1) % Characters.Length].name;
-        var bar = new Rect(Screen.width / 2f - 100f, Screen.height - 80f, 200f, 24f);
-        GUI.Box(bar, GUIContent.none);
-        GUI.Box(new Rect(bar.x, bar.y, bar.width * Mathf.Clamp01(_held / HoldTime), bar.height), GUIContent.none);
-        GUI.Label(bar, $"  Switching to {next}...");
     }
 
     public void Switch(int index)

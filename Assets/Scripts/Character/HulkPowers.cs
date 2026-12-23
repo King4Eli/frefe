@@ -122,9 +122,16 @@ public class HulkPowers : MonoBehaviour
     {
         if (PauseMenu.IsOpen || !Active) return;
 
-        var keyboard = Keyboard.current;
-        var mouse = Mouse.current;
-        var pad = Gamepad.current;
+        // While switching, a leap carries on but takes no input, and a charge is dropped.
+        bool switching = SwitchWheel.Busy;
+        if (switching && Charging)
+        {
+            Charging = false;
+            _thirdPerson.Flying = false;
+        }
+        var keyboard = switching ? null : Keyboard.current;
+        var mouse = switching ? null : Mouse.current;
+        var pad = switching ? null : Gamepad.current;
         bool jumpPressed = keyboard?.spaceKey.wasPressedThisFrame == true || pad?.buttonSouth.wasPressedThisFrame == true;
         bool jumpHeld = keyboard?.spaceKey.isPressed == true || pad?.buttonSouth.isPressed == true;
         bool slamPressed = mouse?.leftButton.wasPressedThisFrame == true || pad?.rightTrigger.wasPressedThisFrame == true;
