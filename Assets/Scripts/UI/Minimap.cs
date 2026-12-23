@@ -1,13 +1,12 @@
 using Frefe.City;
-using StarterAssets;
 using UnityEngine;
 using UnityEngine.Rendering.Universal;
 using UnityEngine.UI;
 
 namespace Frefe.UI
 {
-    // GTA-style HUD: a rotating minimap in the bottom-left with a player arrow, north marker and
-    // health / armour / stamina bars, plus the current street and district in the bottom-right.
+    // GTA-style HUD: a rotating minimap in the bottom-left with a player arrow and north marker,
+    // plus the current street and district in the bottom-right. Health and stamina bars live top-right (Health, Stamina).
     public class Minimap : MonoBehaviour
     {
         public Transform player;
@@ -16,18 +15,16 @@ namespace Frefe.UI
         public Vector2 mapSize = new(380, 240);
 
         Camera mapCam;
-        RectTransform arrow, north, staminaFill;
+        RectTransform arrow, north;
         Text streetText, areaText;
         CanvasGroup locationGroup;
-        StarterAssetsInputs input;
-        float stamina = 1f, locationTimer;
+        float locationTimer;
         string lastStreet;
         Font font;
 
         void Start()
         {
             if (player == null) player = GameObject.FindGameObjectWithTag("Player")?.transform;
-            input = player ? player.GetComponent<StarterAssetsInputs>() : null;
             font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             if (Camera.main) Camera.main.cullingMask &= ~(1 << city.mapLayer);
             BuildCamera();
@@ -65,13 +62,13 @@ namespace Frefe.UI
             scaler.matchWidthOrHeight = 0.5f;
 
             var rounded = RoundedSprite(64, 14);
-            const float pad = 6, barH = 9;
+            const float pad = 6;
 
             // Minimap frame
-            var root = Rect("Minimap", canvasGo.transform, new Vector2(0, 0), new Vector2(36, 36), mapSize + new Vector2(pad * 2, pad * 3 + barH));
+            var root = Rect("Minimap", canvasGo.transform, new Vector2(0, 0), new Vector2(36, 36), mapSize + new Vector2(pad * 2, pad * 2));
             Img(root, rounded, new Color(0, 0, 0, 0.55f), true);
 
-            var maskRt = Rect("Mask", root, new Vector2(0, 0), new Vector2(pad, pad * 2 + barH), mapSize);
+            var maskRt = Rect("Mask", root, new Vector2(0, 0), new Vector2(pad, pad), mapSize);
             Img(maskRt, rounded, Color.white, true);
             maskRt.gameObject.AddComponent<Mask>().showMaskGraphic = false;
 
@@ -89,12 +86,6 @@ namespace Frefe.UI
             Img(north, CircleSprite(32), new Color(0.1f, 0.1f, 0.1f, 0.85f), false);
             var n = Label(north, "N", 13, TextAnchor.MiddleCenter, FontStyle.Bold);
             Stretch(n.rectTransform);
-
-            // Health, armour, stamina
-            float w = mapSize.x, gap = 4;
-            Bar(root, new Vector2(pad, pad), new Vector2(w * 0.5f - gap, barH), new Color(0.36f, 0.66f, 0.33f), 1f);
-            Bar(root, new Vector2(pad + w * 0.5f, pad), new Vector2(w * 0.25f - gap, barH), new Color(0.3f, 0.55f, 0.85f), 1f);
-            staminaFill = Bar(root, new Vector2(pad + w * 0.75f, pad), new Vector2(w * 0.25f, barH), new Color(0.95f, 0.8f, 0.3f), 1f);
 
             // Street / district, bottom-right
             var loc = Rect("Location", canvasGo.transform, new Vector2(1, 0), new Vector2(-40, 40), new Vector2(700, 90));
@@ -127,13 +118,8 @@ namespace Frefe.UI
             var dir = new Vector2(-Mathf.Sin(r), Mathf.Cos(r));
             var half = mapSize * 0.5f - new Vector2(4, 4);
             float k = 1f / Mathf.Max(Mathf.Abs(dir.x) / half.x, Mathf.Abs(dir.y) / half.y);
-            var maskCenter = new Vector2(6, 6 * 2 + 9) + mapSize * 0.5f;
+            var maskCenter = new Vector2(6, 6) + mapSize * 0.5f;
             north.anchoredPosition = maskCenter + dir * k;
-
-            // Stamina drains while sprinting
-            bool sprinting = input && input.sprint && input.move.sqrMagnitude > 0.01f;
-            stamina = Mathf.Clamp01(stamina + (sprinting ? -0.12f : 0.2f) * Time.deltaTime);
-            staminaFill.anchorMax = new Vector2(stamina, 1);
 
             // Show the street name for a few seconds whenever it changes
             city.Describe(player.position, out var street, out var area);
@@ -189,17 +175,6 @@ namespace Frefe.UI
             shadow.effectColor = new Color(0, 0, 0, 0.8f);
             shadow.effectDistance = new Vector2(2, -2);
             return t;
-        }
-
-        static RectTransform Bar(RectTransform parent, Vector2 pos, Vector2 size, Color color, float fill)
-        {
-            var bg = Rect("Bar", parent, Vector2.zero, pos, size);
-            Img(bg, null, color * new Color(0.35f, 0.35f, 0.35f, 1f), false);
-            var fg = Rect("Fill", bg, Vector2.zero, Vector2.zero, Vector2.zero);
-            fg.anchorMin = Vector2.zero; fg.anchorMax = new Vector2(fill, 1);
-            fg.offsetMin = fg.offsetMax = Vector2.zero;
-            Img(fg, null, color, false);
-            return fg;
         }
 
         static Sprite RoundedSprite(int size, int radius)
