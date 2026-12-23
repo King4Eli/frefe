@@ -19,9 +19,6 @@ public class Health : MonoBehaviour
     float _lastDamageTime = float.NegativeInfinity;
     float _shownFraction = 1f;
 
-    GUIStyle _label;
-    static Texture2D _white;
-
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void AttachToPlayers()
     {
@@ -68,42 +65,15 @@ public class Health : MonoBehaviour
         if (controller != null) controller.enabled = true;
         Current = MaxHealth;
         _shownFraction = 1f;
+        if (TryGetComponent<Stamina>(out var stamina))
+            stamina.Refill();
     }
 
     void OnGUI()
     {
-        if (_white == null)
-        {
-            _white = new Texture2D(1, 1);
-            _white.SetPixel(0, 0, Color.white);
-            _white.Apply();
-        }
-        _label ??= new GUIStyle(GUI.skin.label)
-        {
-            alignment = TextAnchor.MiddleCenter,
-            fontStyle = FontStyle.Bold,
-            normal = { textColor = Color.white },
-        };
-
-        const float width = 240f, height = 22f, margin = 20f, border = 2f;
-        var outer = new Rect(Screen.width - width - margin, margin, width, height);
-        var inner = new Rect(outer.x + border, outer.y + border, outer.width - border * 2f, outer.height - border * 2f);
         float fraction = Current / MaxHealth;
-
-        DrawRect(outer, new Color(0f, 0f, 0f, 0.7f));
-        // Recent damage lingers as a lighter strip that drains down to the real value.
-        DrawRect(new Rect(inner.x, inner.y, inner.width * Mathf.Max(_shownFraction, fraction), inner.height),
-            new Color(1f, 0.85f, 0.6f, 0.8f));
-        DrawRect(new Rect(inner.x, inner.y, inner.width * fraction, inner.height),
-            Color.Lerp(new Color(0.85f, 0.1f, 0.1f), new Color(0.2f, 0.85f, 0.25f), fraction));
-        GUI.Label(outer, $"{Mathf.CeilToInt(Current)} / {Mathf.CeilToInt(MaxHealth)}", _label);
-    }
-
-    static void DrawRect(Rect rect, Color color)
-    {
-        var previous = GUI.color;
-        GUI.color = color;
-        GUI.DrawTexture(rect, _white);
-        GUI.color = previous;
+        HudBar.Draw(HudBar.Row(0, 22f), fraction, _shownFraction,
+            Color.Lerp(new Color(0.85f, 0.1f, 0.1f), new Color(0.2f, 0.85f, 0.25f), fraction),
+            $"{Mathf.CeilToInt(Current)} / {Mathf.CeilToInt(MaxHealth)}");
     }
 }

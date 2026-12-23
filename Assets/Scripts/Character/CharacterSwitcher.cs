@@ -17,8 +17,12 @@ public class CharacterSwitcher : MonoBehaviour
     [Tooltip("Seconds Left Alt must be held to switch")]
     public float HoldTime = 0.5f;
 
+    // Name of the model currently worn, or null if it isn't one of Characters.
+    public string CurrentName => Characters != null && _current >= 0 && _current < Characters.Length ? Characters[_current].name : null;
+    public event System.Action Switched;
+
     Animator _animator;
-    int _current;
+    int _current = -1;
     float _held;
     bool _waitForRelease;
     List<GameObject> _skin;
@@ -104,6 +108,7 @@ public class CharacterSwitcher : MonoBehaviour
 
         if (TryGetComponent<SuperPowers>(out var powers))
             powers.BindSkeleton();
+        Switched?.Invoke();
     }
 
     // The current model is every top-level child holding a humanoid bone or a mesh.

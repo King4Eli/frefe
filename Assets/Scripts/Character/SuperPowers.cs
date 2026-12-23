@@ -35,6 +35,7 @@ public class SuperPowers : MonoBehaviour
     CharacterController _controller;
     StarterAssetsInputs _input;
     Animator _animator;
+    Stamina _stamina;
     Transform _camera;
     Transform _hips, _head, _leftEye, _rightEye;
     Quaternion _headToRoot;
@@ -67,6 +68,7 @@ public class SuperPowers : MonoBehaviour
         _controller = GetComponent<CharacterController>();
         _input = GetComponent<StarterAssetsInputs>();
         _animator = GetComponent<Animator>();
+        _stamina = GetComponent<Stamina>();
         BindSkeleton();
         if (Camera.main != null)
             _camera = Camera.main.transform;
@@ -107,15 +109,19 @@ public class SuperPowers : MonoBehaviour
         bool togglePressed = keyboard?.fKey.wasPressedThisFrame == true || pad?.buttonNorth.wasPressedThisFrame == true;
         bool jumpPressed = keyboard?.spaceKey.wasPressedThisFrame == true || pad?.buttonSouth.wasPressedThisFrame == true;
 
+        bool exhausted = _stamina != null && _stamina.Exhausted;
+
         if (togglePressed)
-            SetFlying(!Flying);
-        else if (jumpPressed && !Flying && !_thirdPerson.Grounded)
+            SetFlying(!Flying && !exhausted);
+        else if (jumpPressed && !Flying && !exhausted && !_thirdPerson.Grounded)
             SetFlying(true);
+        else if (exhausted)
+            SetFlying(false);
 
         if (Flying)
             Fly(keyboard, pad);
 
-        Firing = mouse?.leftButton.isPressed == true || pad?.rightTrigger.isPressed == true;
+        Firing = !exhausted && (mouse?.leftButton.isPressed == true || pad?.rightTrigger.isPressed == true);
     }
 
     void LateUpdate()
