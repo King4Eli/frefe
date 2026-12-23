@@ -67,16 +67,7 @@ public class SuperPowers : MonoBehaviour
         _controller = GetComponent<CharacterController>();
         _input = GetComponent<StarterAssetsInputs>();
         _animator = GetComponent<Animator>();
-        if (_animator != null && _animator.isHuman)
-        {
-            _hips = _animator.GetBoneTransform(HumanBodyBones.Hips);
-            _head = _animator.GetBoneTransform(HumanBodyBones.Head);
-            _leftEye = _animator.GetBoneTransform(HumanBodyBones.LeftEye);
-            _rightEye = _animator.GetBoneTransform(HumanBodyBones.RightEye);
-            // Bone axes are arbitrary; remember how the head sits relative to the body's facing.
-            if (_head != null)
-                _headToRoot = Quaternion.Inverse(_head.rotation) * transform.rotation;
-        }
+        BindSkeleton();
         if (Camera.main != null)
             _camera = Camera.main.transform;
 
@@ -91,6 +82,20 @@ public class SuperPowers : MonoBehaviour
         _impactLight.range = 4f;
         _impactLight.intensity = 6f;
         _impactLight.enabled = false;
+    }
+
+    // Called again by CharacterSwitcher whenever the model changes.
+    public void BindSkeleton()
+    {
+        _hips = _head = _leftEye = _rightEye = null;
+        if (_animator == null || !_animator.isHuman) return;
+        _hips = _animator.GetBoneTransform(HumanBodyBones.Hips);
+        _head = _animator.GetBoneTransform(HumanBodyBones.Head);
+        _leftEye = _animator.GetBoneTransform(HumanBodyBones.LeftEye);
+        _rightEye = _animator.GetBoneTransform(HumanBodyBones.RightEye);
+        // Bone axes are arbitrary; remember how the head sits relative to the body's facing.
+        if (_head != null)
+            _headToRoot = Quaternion.Inverse(_head.rotation) * transform.rotation;
     }
 
     void Update()

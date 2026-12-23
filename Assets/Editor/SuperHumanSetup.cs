@@ -81,6 +81,9 @@ public static class SuperHumanSetup
             if (!root.TryGetComponent<SuperPowers>(out var powers))
                 powers = root.AddComponent<SuperPowers>();
             powers.LaserMaterial = LaserMaterial(lit);
+            if (!root.TryGetComponent<CharacterSwitcher>(out var switcher))
+                switcher = root.AddComponent<CharacterSwitcher>();
+            switcher.Characters = CharacterSwitcher.FindCharacters();
             PrefabUtility.SaveAsPrefabAsset(root, PlayerPrefab);
             Debug.Log("SuperHuman: skin applied to PlayerArmature");
         }
