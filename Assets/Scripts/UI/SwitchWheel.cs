@@ -35,6 +35,7 @@ public class SwitchWheel : MonoBehaviour
         ("SuperHuman", new Color(0.2f, 0.5f, 0.95f)),
         ("Hulk", new Color(0.3f, 0.75f, 0.25f)),
         ("Armature", new Color(0.95f, 0.55f, 0.15f)),
+        ("Flash", new Color(0.9f, 0.15f, 0.1f)),
     };
 
     const float RefHeight = 1080f, WheelRadius = 230f, TileSize = 170f;
@@ -49,7 +50,6 @@ public class SwitchWheel : MonoBehaviour
     bool _wheelOpen, _skyCam;
     int _selected;
     Vector2 _pointer;
-    float _timeScaleBeforeOpen = 1f;
     float _skyHeight;
 
     Texture2D _white;
@@ -78,11 +78,9 @@ public class SwitchWheel : MonoBehaviour
 
     void OnDestroy()
     {
+        TimeControl.Release(this);
         if (_wheelOpen || _skyCam)
-        {
-            Time.timeScale = _timeScaleBeforeOpen;
             Busy = false;
-        }
     }
 
     // Grey, darkened, vignetted world while switching. Needs post-processing on the camera.
@@ -123,8 +121,7 @@ public class SwitchWheel : MonoBehaviour
     void OpenWheel()
     {
         _wheelOpen = Busy = true;
-        _timeScaleBeforeOpen = Time.timeScale;
-        Time.timeScale = SlowMotion;
+        TimeControl.Request(this, SlowMotion);
         if (_playerInput != null) _playerInput.DeactivateInput();
         if (_input != null)
         {
@@ -138,7 +135,7 @@ public class SwitchWheel : MonoBehaviour
     void CloseWheel(int choice)
     {
         _wheelOpen = false;
-        Time.timeScale = _timeScaleBeforeOpen;
+        TimeControl.Release(this);
         if (choice != _switcher.CurrentIndex)
         {
             StartCoroutine(SkyCamSwitch(choice));

@@ -78,6 +78,14 @@ namespace StarterAssets
         // set while another component (e.g. SuperPowers) drives movement; the camera still rotates
         [HideInInspector] public bool Flying = false;
 
+        // sprint speed multiplier for speedsters; also speeds up the run animation
+        [HideInInspector] public float SprintBoost = 1.0f;
+
+        // move on real time, so the player keeps full speed while the world is slowed
+        [HideInInspector] public bool IgnoreTimeScale = false;
+
+        private float DeltaTime => IgnoreTimeScale && Time.timeScale > 0.0f ? Time.unscaledDeltaTime : Time.deltaTime;
+
         // cinemachine
         private float _cinemachineTargetYaw;
         private float _cinemachineTargetPitch;
@@ -206,7 +214,7 @@ namespace StarterAssets
             if (_input.look.sqrMagnitude >= _threshold && !LockCameraPosition)
             {
                 //Don't multiply mouse input by Time.deltaTime;
-                float deltaTimeMultiplier = _input.lookFromTouch ? Time.deltaTime : 1.0f;
+                float deltaTimeMultiplier = _input.lookFromTouch ? DeltaTime : 1.0f;
 
                 _cinemachineTargetYaw += _input.look.x * deltaTimeMultiplier;
                 _cinemachineTargetPitch += _input.look.y * deltaTimeMultiplier;
@@ -224,7 +232,7 @@ namespace StarterAssets
         private void Move()
         {
             // set target speed based on move speed, sprint speed and if sprint is pressed
-            float targetSpeed = _input.sprint ? SprintSpeed : MoveSpeed;
+            float targetSpeed = _input.sprint ? SprintSpeed * SprintBoost : MoveSpeed;
 
             // a simplistic acceleration and deceleration designed to be easy to remove, replace, or iterate upon
 
@@ -245,7 +253,7 @@ namespace StarterAssets
                 // creates curved result rather than a linear one giving a more organic speed change
                 // note T in Lerp is clamped, so we don't need to clamp our speed
                 _speed = Mathf.Lerp(currentHorizontalSpeed, targetSpeed * inputMagnitude,
-                    Time.deltaTime * SpeedChangeRate);
+                    DeltaTime * SpeedChangeRate);
 
                 // round speed to 3 decimal places
                 _speed = Mathf.Round(_speed * 1000f) / 1000f;
@@ -255,7 +263,7 @@ namespace StarterAssets
                 _speed = targetSpeed;
             }
 
-            _animationBlend = Mathf.Lerp(_animationBlend, targetSpeed, Time.deltaTime * SpeedChangeRate);
+            _animationBlend = Mathf.Lerp(_animationBlend, targetSpeed, DeltaTime * SpeedChangeRate);
             if (_animationBlend < 0.01f) _animationBlend = 0f;
 
             // normalise input direction
@@ -278,14 +286,15 @@ namespace StarterAssets
             Vector3 targetDirection = Quaternion.Euler(0.0f, _targetRotation, 0.0f) * Vector3.forward;
 
             // move the player
-            _controller.Move(targetDirection.normalized * (_speed * Time.deltaTime) +
-                             new Vector3(0.0f, _verticalVelocity, 0.0f) * Time.deltaTime);
+            _controller.Move(targetDirection.normalized * (_speed * DeltaTime) +
+                             new Vector3(0.0f, _verticalVelocity, 0.0f) * DeltaTime);
 
             // update animator if using character
             if (_hasAnimator)
             {
                 _animator.SetFloat(_animIDSpeed, _animationBlend);
-                _animator.SetFloat(_animIDMotionSpeed, inputMagnitude);
+                float boost = _input.sprint ? Mathf.Min(3.0f, Mathf.Sqrt(SprintBoost)) : 1.0f;
+                _animator.SetFloat(_animIDMotionSpeed, inputMagnitude * boost);
             }
         }
 
@@ -325,7 +334,7 @@ namespace StarterAssets
                 // jump timeout
                 if (_jumpTimeoutDelta >= 0.0f)
                 {
-                    _jumpTimeoutDelta -= Time.deltaTime;
+                    _jumpTimeoutDelta -= DeltaTime;
                 }
             }
             else
@@ -336,7 +345,7 @@ namespace StarterAssets
                 // fall timeout
                 if (_fallTimeoutDelta >= 0.0f)
                 {
-                    _fallTimeoutDelta -= Time.deltaTime;
+                    _fallTimeoutDelta -= DeltaTime;
                 }
                 else
                 {
@@ -354,7 +363,7 @@ namespace StarterAssets
             // apply gravity over time if above terminal (multiply by delta time twice to linearly speed up over time)
             if (_verticalVelocity > _terminalVelocity)
             {
-                _verticalVelocity += Gravity * Time.deltaTime;
+                _verticalVelocity += Gravity * DeltaTime;
             }
         }
 

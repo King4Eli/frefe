@@ -29,6 +29,7 @@ public class CharacterStats : MonoBehaviour
         new() { Character = "SuperHuman", Vitality = 3, Endurance = 4, Speed = 6, Power = 7 },
         new() { Character = "Armature", Vitality = 6, Endurance = 6, Speed = 5, Power = 3 },
         new() { Character = "Hulk", Vitality = 8, Endurance = 4, Speed = 2, Power = 6 },
+        new() { Character = "Flash", Vitality = 4, Endurance = 5, Speed = 9, Power = 2 },
     };
 
     public event Action Changed;
@@ -112,7 +113,7 @@ public class CharacterStats : MonoBehaviour
         Stat.Vitality => "Maximum health.",
         Stat.Endurance => "Maximum stamina, and how slowly sprinting, flying and lasers drain it.",
         Stat.Speed => "Running, sprinting and flight speed.",
-        Stat.Power => "Strength of your powers: how hard laser eyes push and how far they reach, or how big and hard Hulk's smashes hit.",
+        Stat.Power => "Strength of your powers: laser push and reach, the size and force of Hulk's smashes, or the hit at the end of Flash's dash.",
         _ => "",
     };
 

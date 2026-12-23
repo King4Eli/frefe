@@ -13,21 +13,34 @@ public class PauseMenu : MonoBehaviour
     static readonly string[] TabNames = { "CHARACTER", "CONTROLS", "GAME" };
     static readonly string[] GameItems = { "Resume", "Respawn", "Quit Game" };
 
-    static readonly (string action, string keys)[] Controls =
+    // Left column of the Controls tab. Entries starting with "#" are section headings.
+    static readonly (string action, string keys)[] GeneralControls =
     {
+        ("# EVERYONE", ""),
         ("Move", "W A S D  /  Left stick"),
         ("Look", "Mouse  /  Right stick"),
         ("Jump", "Space  /  A"),
         ("Sprint", "Left Shift  /  Left trigger"),
-        ("Take off (flyers)", "Jump in mid-air, or F  /  Y"),
+        ("Switch character", "Hold Left Alt + mouse  /  Hold d-pad down"),
+        ("Pause menu", "Esc  /  Start"),
+    };
+
+    // Right column: each character's powers.
+    static readonly (string action, string keys)[] PowerControls =
+    {
+        ("# SUPERHUMAN & MANNEQUIN", ""),
+        ("Take off", "Jump in mid-air, or F  /  Y"),
         ("Fly up / down", "Space / Ctrl or C  /  A / B"),
         ("Boost while flying", "Left Shift  /  Left trigger"),
-        ("Land", "Fly down onto the ground, or F  /  Y"),
-        ("Laser eyes", "Hold left mouse button  /  Right trigger"),
-        ("Hulk: super leap", "Hold Space, then release  /  Hold A"),
-        ("Hulk: thunder slam", "Left mouse button  /  Right trigger"),
-        ("Switch character", "Hold Left Alt + mouse, release  /  Hold d-pad down"),
-        ("Pause menu", "Esc  /  Start"),
+        ("Land", "Fly onto the ground, or F  /  Y"),
+        ("Laser eyes", "Hold left mouse  /  Right trigger"),
+        ("# HULK", ""),
+        ("Super leap", "Hold Space, release  /  Hold A"),
+        ("Thunder slam", "Left mouse  /  Right trigger"),
+        ("# FLASH", ""),
+        ("Super speed", "Left Shift  /  Left trigger"),
+        ("Speed force", "F  /  Y"),
+        ("Lightning dash", "Left mouse  /  Right trigger"),
     };
 
     const float RefHeight = 1080f, RowHeight = 50f;
@@ -36,7 +49,6 @@ public class PauseMenu : MonoBehaviour
 
     Tab _tab;
     int _row;
-    float _timeScaleBeforeOpen = 1f;
 
     PlayerInput _playerInput;
     StarterAssetsInputs _input;
@@ -46,7 +58,7 @@ public class PauseMenu : MonoBehaviour
     Stamina _stamina;
 
     Texture2D _white;
-    GUIStyle _title, _heading, _text, _paragraph, _textRight, _small, _centered;
+    GUIStyle _title, _heading, _text, _paragraph, _textRight, _small, _centered, _compact, _compactRight;
 
     // Character tab rows: the character picker, one row per stat, then reset.
     int CharacterRows => 1 + CharacterStats.All.Length + 1;
@@ -111,8 +123,7 @@ public class PauseMenu : MonoBehaviour
     void Open()
     {
         IsOpen = true;
-        _timeScaleBeforeOpen = Time.timeScale;
-        Time.timeScale = 0f;
+        TimeControl.Request(this, 0f);
         AudioListener.pause = true;
         if (_playerInput != null) _playerInput.DeactivateInput();
         if (_input != null)
@@ -129,7 +140,7 @@ public class PauseMenu : MonoBehaviour
     void Close()
     {
         IsOpen = false;
-        Time.timeScale = _timeScaleBeforeOpen;
+        TimeControl.Release(this);
         AudioListener.pause = false;
         if (_playerInput != null) _playerInput.ActivateInput();
         if (_input != null) _input.cursorLocked = true;
@@ -330,6 +341,7 @@ public class PauseMenu : MonoBehaviour
         var powers = new System.Collections.Generic.List<string>();
         if (TryGetComponent<SuperPowers>(out var super) && super.Active) powers.Add(SuperPowers.Summary);
         if (TryGetComponent<HulkPowers>(out var hulk) && hulk.Active) powers.Add(HulkPowers.Summary);
+        if (TryGetComponent<FlashPowers>(out var flash) && flash.Active) powers.Add(FlashPowers.Summary);
         return powers.Count > 0 ? string.Join(" ", powers) : "None.";
     }
 
@@ -406,16 +418,35 @@ public class PauseMenu : MonoBehaviour
 
     void DrawControlsTab(Rect area)
     {
+        float half = (area.width - 12f) / 2f;
+        DrawControlColumn(new Rect(area.x, area.y, half, area.height), GeneralControls);
+        DrawControlColumn(new Rect(area.x + half + 12f, area.y, half, area.height), PowerControls);
+    }
+
+    void DrawControlColumn(Rect area, (string action, string keys)[] controls)
+    {
+        const float rowHeight = 30f, spacing = 32f;
         Fill(area, Panel);
-        float y = area.y + 12f;
-        for (int i = 0; i < Controls.Length; i++)
+        float y = area.y + 10f;
+        int stripe = 0;
+        foreach (var (action, keys) in controls)
         {
-            var row = new Rect(area.x + 10f, y, area.width - 20f, 40f);
-            if (i % 2 == 0) Fill(row, new Color(1f, 1f, 1f, 0.05f));
-            _text.normal.textColor = _textRight.normal.textColor = Color.white;
-            GUI.Label(new Rect(row.x + 16f, row.y, row.width, row.height), Controls[i].action, _text);
-            GUI.Label(new Rect(row.x, row.y, row.width - 16f, row.height), Controls[i].keys, _textRight);
-            y += 44f;
+            var row = new Rect(area.x + 10f, y, area.width - 20f, rowHeight);
+            if (action.StartsWith("#"))
+            {
+                Fill(new Rect(row.x, row.yMax - 2f, row.width, 2f), Accent);
+                _compact.normal.textColor = Accent;
+                GUI.Label(new Rect(row.x + 8f, row.y, row.width, row.height), action.Substring(2), _compact);
+                stripe = 0;
+            }
+            else
+            {
+                if (stripe++ % 2 == 0) Fill(row, new Color(1f, 1f, 1f, 0.05f));
+                _compact.normal.textColor = Color.white;
+                GUI.Label(new Rect(row.x + 8f, row.y, row.width, row.height), action, _compact);
+                GUI.Label(new Rect(row.x, row.y, row.width - 8f, row.height), keys, _compactRight);
+            }
+            y += spacing;
         }
     }
 
@@ -466,6 +497,9 @@ public class PauseMenu : MonoBehaviour
         _heading = Make(30, FontStyle.Bold, TextAnchor.UpperLeft);
         _text = Make(22, FontStyle.Normal, TextAnchor.MiddleLeft);
         _paragraph = Make(22, FontStyle.Normal, TextAnchor.UpperLeft);
+        _compact = Make(18, FontStyle.Bold, TextAnchor.MiddleLeft);
+        _compactRight = Make(18, FontStyle.Normal, TextAnchor.MiddleRight);
+        _compactRight.wordWrap = false;
         _textRight = Make(22, FontStyle.Normal, TextAnchor.MiddleRight);
         _small = Make(18, FontStyle.Normal, TextAnchor.MiddleRight);
         _small.normal.textColor = new Color(1f, 1f, 1f, 0.75f);

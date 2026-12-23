@@ -32,6 +32,12 @@ public class CharacterBuild : MonoBehaviour
             Character = "Hulk", Scale = 1.3f, ChestScale = 1.15f, ArmScale = 1.15f, HeadScale = 0.8f,
             Colors = new[] { new Color(0.25f, 0.55f, 0.15f), new Color(0.25f, 0.55f, 0.15f), new Color(0.35f, 0.15f, 0.45f) },
         },
+        new()
+        {
+            // Lean runner in the red suit.
+            Character = "Flash", Scale = 1f, ChestScale = 0.95f, ArmScale = 1f, HeadScale = 1f,
+            Colors = new[] { new Color(0.8f, 0.07f, 0.05f), new Color(0.85f, 0.1f, 0.05f), new Color(0.7f, 0.06f, 0.04f) },
+        },
     };
 
     Animator _animator;

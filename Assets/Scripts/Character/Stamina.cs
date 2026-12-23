@@ -38,6 +38,7 @@ public class Stamina : MonoBehaviour
         new() { Character = "SuperHuman", MaxStamina = 150f, DrainMultiplier = 0.5f, RegenMultiplier = 1.5f },
         new() { Character = "Armature", MaxStamina = 100f, DrainMultiplier = 1.5f, RegenMultiplier = 1f },
         new() { Character = "Hulk", MaxStamina = 120f, DrainMultiplier = 1.2f, RegenMultiplier = 1.3f },
+        new() { Character = "Flash", MaxStamina = 130f, DrainMultiplier = 0.8f, RegenMultiplier = 2f },
     };
 
     public float Current { get; private set; }

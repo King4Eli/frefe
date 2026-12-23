@@ -1,6 +1,3 @@
-using System.Collections;
-using System.Collections.Generic;
-using Frefe.City;
 using StarterAssets;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -64,9 +61,6 @@ public class HulkPowers : MonoBehaviour
 
     float _charge, _dip, _slamReadyTime;
     Vector3 _velocity;
-    readonly Collider[] _overlaps = new Collider[128];
-    readonly HashSet<Object> _smashed = new();
-    static Material _shockwaveMaterial;
 
     static readonly int AnimSpeed = Animator.StringToHash("Speed");
     static readonly int AnimGrounded = Animator.StringToHash("Grounded");
@@ -227,83 +221,8 @@ public class HulkPowers : MonoBehaviour
     void Smash(Vector3 center, float size)
     {
         float radius = SlamRadius * size * Power;
-        float launch = SlamLaunch * size * Power;
-        float damage = SlamDamage * size * Power;
-
-        _smashed.Clear();
-        int count = Physics.OverlapSphereNonAlloc(center, radius, _overlaps, ~0, QueryTriggerInteraction.Ignore);
-        for (int i = 0; i < count; i++)
-        {
-            var hit = _overlaps[i];
-            if (hit.transform.IsChildOf(transform)) continue;
-
-            // Traffic is moved by script; give it a body so it can be thrown.
-            var car = hit.GetComponentInParent<TrafficCar>();
-            if (car != null && car.enabled && _smashed.Add(car))
-            {
-                car.enabled = false;
-                var carBody = car.gameObject.AddComponent<Rigidbody>();
-                carBody.mass = 1200f;
-                carBody.interpolation = RigidbodyInterpolation.Interpolate;
-                _smashed.Add(carBody);
-                carBody.AddExplosionForce(launch, center, radius, 1f, ForceMode.VelocityChange);
-            }
-
-            var body = hit.attachedRigidbody;
-            if (body != null && !body.isKinematic && _smashed.Add(body))
-                body.AddExplosionForce(launch, center, radius, 1f, ForceMode.VelocityChange);
-
-            var health = hit.GetComponentInParent<Health>();
-            if (health != null && health != _health && _smashed.Add(health))
-            {
-                float falloff = 1f - Mathf.Clamp01(Vector3.Distance(center, hit.ClosestPoint(center)) / radius);
-                health.TakeDamage(damage * falloff);
-            }
-        }
-
-        var material = ShockwaveMaterial();
-        if (material != null)
-            StartCoroutine(Shockwave(center, radius, material));
-    }
-
-    // An expanding, fading ring along the ground.
-    IEnumerator Shockwave(Vector3 center, float radius, Material material)
-    {
-        const int points = 48;
-        const float duration = 0.4f;
-        var ring = new GameObject("Shockwave").AddComponent<LineRenderer>();
-        ring.transform.position = center + Vector3.up * 0.15f;
-        ring.useWorldSpace = false;
-        ring.loop = true;
-        ring.positionCount = points;
-        ring.sharedMaterial = material;
-        ring.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-        ring.receiveShadows = false;
-
-        for (float t = 0f; t < duration; t += Time.deltaTime)
-        {
-            float k = t / duration;
-            float r = Mathf.Lerp(0.5f, radius, 1f - (1f - k) * (1f - k));
-            for (int i = 0; i < points; i++)
-            {
-                float angle = i * Mathf.PI * 2f / points;
-                ring.SetPosition(i, new Vector3(Mathf.Cos(angle) * r, 0f, Mathf.Sin(angle) * r));
-            }
-            var color = ShockwaveColor;
-            color.a = 1f - k;
-            ring.startColor = ring.endColor = color;
-            ring.widthMultiplier = Mathf.Lerp(0.6f, 0.05f, k);
-            yield return null;
-        }
-        Destroy(ring.gameObject);
-    }
-
-    static Material ShockwaveMaterial()
-    {
-        if (_shockwaveMaterial != null) return _shockwaveMaterial;
-        var shader = Shader.Find("Sprites/Default");
-        if (shader == null) shader = Shader.Find("Universal Render Pipeline/Unlit");
-        return shader != null ? _shockwaveMaterial = new Material(shader) : null;
+        Impact.Blast(center, radius, SlamLaunch * size * Power, SlamDamage * size * Power, transform);
+        Impact.Shockwave(this, center, radius, ShockwaveColor);
     }
 
     // Move input turned into a flat world direction relative to the camera.
