@@ -1,22 +1,15 @@
 using UnityEngine;
 
-// Draws the stacked status bars in the top-right corner.
+// Thin GTA V style status bars stacked in the top-right corner: no border or numbers, just the
+// fill over a dark, translucent version of its own colour. Sized for 1080p and scaled to the screen.
 public static class HudBar
 {
-    const float Width = 240f, Margin = 20f, Gap = 6f, Border = 2f;
+    const float RefHeight = 1080f, Width = 260f, Height = 8f, Margin = 24f, Gap = 4f;
 
     static Texture2D _white;
-    static GUIStyle _label;
-
-    // Row 0 is the top bar; each row sits under the previous one.
-    public static Rect Row(int row, float height)
-    {
-        const float rowHeight = 22f;
-        return new Rect(Screen.width - Width - Margin, Margin + row * (rowHeight + Gap), Width, height);
-    }
 
     // trailing: a lighter strip showing a recently lost amount draining down to fraction.
-    public static void Draw(Rect outer, float fraction, float trailing, Color fill, string label)
+    public static void Draw(int row, float fraction, float trailing, Color fill)
     {
         if (_white == null)
         {
@@ -24,24 +17,15 @@ public static class HudBar
             _white.SetPixel(0, 0, Color.white);
             _white.Apply();
         }
-        _label ??= new GUIStyle(GUI.skin.label)
-        {
-            alignment = TextAnchor.MiddleCenter,
-            fontStyle = FontStyle.Bold,
-            fontSize = Mathf.RoundToInt(outer.height * 0.6f),
-            normal = { textColor = Color.white },
-        };
 
-        var inner = new Rect(outer.x + Border, outer.y + Border, outer.width - Border * 2f, outer.height - Border * 2f);
-        Fill(outer, new Color(0f, 0f, 0f, 0.7f));
-        Fill(new Rect(inner.x, inner.y, inner.width * Mathf.Max(trailing, fraction), inner.height),
-            new Color(1f, 0.85f, 0.6f, 0.8f));
-        Fill(new Rect(inner.x, inner.y, inner.width * fraction, inner.height), fill);
-        if (!string.IsNullOrEmpty(label))
-        {
-            _label.fontSize = Mathf.RoundToInt(outer.height * 0.6f);
-            GUI.Label(outer, label, _label);
-        }
+        float scale = Screen.height / RefHeight;
+        var bar = new Rect(Screen.width - (Width + Margin) * scale, (Margin + row * (Height + Gap)) * scale,
+            Width * scale, Height * scale);
+
+        Fill(bar, new Color(fill.r * 0.3f, fill.g * 0.3f, fill.b * 0.3f, 0.65f));
+        Fill(new Rect(bar.x, bar.y, bar.width * Mathf.Clamp01(Mathf.Max(trailing, fraction)), bar.height),
+            new Color(1f, 1f, 1f, 0.45f));
+        Fill(new Rect(bar.x, bar.y, bar.width * Mathf.Clamp01(fraction), bar.height), fill);
     }
 
     static void Fill(Rect rect, Color color)

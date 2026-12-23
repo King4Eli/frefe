@@ -81,9 +81,12 @@ public class Health : MonoBehaviour
 
     void OnGUI()
     {
+        // GTA green, turning to a pulsing red when health is low.
         float fraction = Current / MaxHealth;
-        HudBar.Draw(HudBar.Row(0, 22f), fraction, _shownFraction,
-            Color.Lerp(new Color(0.85f, 0.1f, 0.1f), new Color(0.2f, 0.85f, 0.25f), fraction),
-            $"{Mathf.CeilToInt(Current)} / {Mathf.CeilToInt(MaxHealth)}");
+        var color = new Color(0.36f, 0.67f, 0.3f);
+        if (fraction < 0.25f)
+            color = Color.Lerp(new Color(0.6f, 0.08f, 0.08f), new Color(0.95f, 0.2f, 0.2f),
+                Mathf.PingPong(Time.unscaledTime * 3f, 1f));
+        HudBar.Draw(0, fraction, _shownFraction, color);
     }
 }

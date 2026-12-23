@@ -152,7 +152,8 @@ public class Stamina : MonoBehaviour
 
     void OnGUI()
     {
-        var color = Exhausted ? new Color(0.55f, 0.45f, 0.2f) : new Color(1f, 0.8f, 0.15f);
-        HudBar.Draw(HudBar.Row(1, 14f), Current / Max, _shownFraction, color, null);
+        // GTA's special-ability yellow, dimmed while exhausted.
+        var color = Exhausted ? new Color(0.5f, 0.42f, 0.18f) : new Color(0.96f, 0.78f, 0.25f);
+        HudBar.Draw(1, Current / Max, _shownFraction, color);
     }
 }
